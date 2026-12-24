@@ -1,20 +1,25 @@
 /* NetInfantry service worker.
  *  - Navigations: network-first (fresh deploys), fallback to the cached shell.
- *  - /assets/* and /icons/*: cache-first (immutable/versioned content).
+ *  - <BASE>assets/* and <BASE>icons/*: cache-first (immutable/versioned content).
  * Keep PRECACHE in sync with src/assets/manifest.ts (manifest.test.ts checks it).
+ *
+ * Sub-path aware: GitHub Pages serves this app under /Game-Of-War/, so every path is
+ * resolved relative to the service worker's scope (`BASE`) rather than the origin
+ * root. At the origin root (local dev), `BASE` is just "/".
  */
-const CACHE = 'netinfantry-v3';
+const CACHE = 'netinfantry-v4';
+const BASE = new URL(self.registration.scope).pathname;
 const PRECACHE = [
-  '/',
-  '/manifest.webmanifest',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/assets/models/player.gltf',
-  '/assets/models/enemy.gltf',
-  '/assets/models/item.gltf',
-  '/assets/audio/pickup.wav',
-  '/assets/audio/adventure.mp3',
-  '/assets/ui/hud-atlas.png',
+  `${BASE}`,
+  `${BASE}manifest.webmanifest`,
+  `${BASE}icons/icon-192.png`,
+  `${BASE}icons/icon-512.png`,
+  `${BASE}assets/models/player.gltf`,
+  `${BASE}assets/models/enemy.gltf`,
+  `${BASE}assets/models/item.gltf`,
+  `${BASE}assets/audio/pickup.wav`,
+  `${BASE}assets/audio/adventure.mp3`,
+  `${BASE}assets/ui/hud-atlas.png`,
 ];
 
 self.addEventListener('install', (event) => {
@@ -46,15 +51,15 @@ self.addEventListener('fetch', (event) => {
       fetch(request)
         .then((response) => {
           const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put('/', copy));
+          caches.open(CACHE).then((cache) => cache.put(BASE, copy));
           return response;
         })
-        .catch(() => caches.match('/')),
+        .catch(() => caches.match(BASE)),
     );
     return;
   }
 
-  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/')) {
+  if (url.pathname.startsWith(`${BASE}assets/`) || url.pathname.startsWith(`${BASE}icons/`)) {
     // cache-first for immutable/versioned assets.
     event.respondWith(
       caches.match(request).then((cached) => {

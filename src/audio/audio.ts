@@ -3,6 +3,9 @@
  * plays looped music and one-shot SFX. Audio must be unlocked from a user
  * gesture (autoplay policy) — call `unlock()` on the first pointer/key event.
  */
+
+import { AUDIO_BASE_URL } from '../assets/manifest.ts';
+
 export class AudioManager {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
@@ -13,7 +16,7 @@ export class AudioManager {
   /** name → file (relative to baseUrl), e.g. `{ music: 'music.ogg' }`. */
   private files: Record<string, string> = {};
 
-  constructor(private readonly baseUrl = '/assets/audio') {}
+  constructor(private readonly baseUrl = AUDIO_BASE_URL) {}
 
   /** Wire the audio file registry (from the asset manifest). */
   setFiles(files: Record<string, string>): void {

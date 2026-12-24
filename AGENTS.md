@@ -19,7 +19,7 @@ No linter/formatter, CI, or backend config exists. Do not add tooling that impli
 
 ## Architecture constraints (already decided — do not "solve" these with a backend)
 
-- **Zero cost for the developer/distributor.** No app server, database, accounts service, or paid relay. Static PWA on Cloudflare Pages; player identity is a WebCrypto keypair in IndexedDB; signaling via public relays (Trystero over Nostr is the intended default); STUN free; TURN only as a last-resort fallback within free quotas. Any proposal that needs an always-on server of ours is wrong for this repo.
+- **Zero cost for the developer/distributor.** No app server, database, accounts service, or paid relay. Static PWA on GitHub Pages (or Cloudflare Pages); player identity is a WebCrypto keypair in IndexedDB; signaling via public relays (Trystero over Nostr is the intended default); STUN free; TURN only as a last-resort fallback within free quotas. Any proposal that needs an always-on server of ours is wrong for this repo.
 - **All compute and storage stay on player devices.** Simulation in Web Workers; WebGPU rendering with WebGL2 fallback. Nothing server-authoritative.
 - **Modes**: single-player needs no network; 5v5 is a WebRTC DataChannel host-authoritative star (host elected by device/RTT, with host migration on disconnect); global/server mode is a P2P gossip overlay with signed CRDT ops and volunteer anchor tabs — there is no canonical server.
 - **Cheating is out of scope for now.** Do not add anti-cheat or server validation. Keep signatures and hash chains for integrity/restore only.
@@ -83,7 +83,8 @@ No linter/formatter, CI, or backend config exists. Do not add tooling that impli
 
 - `public/sw.js`: cache-first for `/assets/*` + `/icons/*` (immutable), network-first for navigations, precache list synced with the manifest (`manifest.test.ts` checks it). Registered only in production (`!import.meta.env.DEV`).
 - Bundle: only the base glTF 2.0 loader is registered (`RegisterGLTFFileLoader`/`RegisterGLTF2Loader`), not the full `@babylonjs/loaders` barrel — drops OBJ/STL/glTF1 + KTX2/Draco/gaussian-splatting. Remaining cost is Babylon core ≈ 1.6 MB gzip (documented).
-- `pnpm deploy` = `wrangler pages deploy dist` (needs Cloudflare auth — manual step).
+- `pnpm deploy` = `wrangler pages deploy dist` (Cloudflare Pages alternative — needs Cloudflare auth, manual step).
+- **GitHub Pages (shipped host):** `.github/workflows/deploy.yml` builds with `PAGES_BASE=/Game-Of-War/` and publishes `dist/` via GitHub Actions on push to `main` → `https://mchigm.github.io/Game-Of-War/`. The app is sub-path aware (`import.meta.env.BASE_URL` + scope-relative service worker), so it runs under any base path.
 
 ## Pyxel design sandbox
 

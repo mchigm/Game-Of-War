@@ -18,7 +18,7 @@ P0–P5 implemented and unit-verified (57 tests), plus the asset pipeline and sh
 - **M2** — asset manifest + authoring contract: `src/assets/manifest.ts` (single source of truth), per-channel music stems, Pyxel art export, offline `.glb` model editor.
 - **M3** — ship: cache-first service worker (precached assets), trimmed glTF loader, diagnostics (models/audio), deploy script.
 
-Remaining: live two-browser WebRTC validation (needs a network with reachable Nostr relays); Cloudflare Pages deployment (`pnpm deploy`, needs a Cloudflare account).
+Remaining: live two-browser WebRTC validation (needs a network with reachable Nostr relays).
 
 ## Commands
 
@@ -32,11 +32,18 @@ pnpm test         # vitest run (all tests)
 pnpm build        # typecheck + production build → dist/
 pnpm assets       # regenerate placeholder models + Pyxel chiptune WAVs
 pnpm pyxel:edit   # open the Pyxel pixel-art/chiptune editor on the repo resource
-pnpm deploy       # wrangler pages deploy dist (needs a Cloudflare account)
+pnpm deploy       # Cloudflare Pages alternative (wrangler pages deploy dist, needs a Cloudflare account)
 ```
 
 Dev tools (served by `pnpm dev`):
 - **Model editor** — `http://127.0.0.1:5173/model-editor.html` (offline `.glb` tuner).
+
+## Deploy
+
+Push to `main` and GitHub Actions publishes the production build to
+**https://mchigm.github.io/Game-Of-War/** (`.github/workflows/deploy.yml`). The build is
+sub-path aware (`PAGES_BASE=/Game-Of-War/`), so it runs under any base path. Cloudflare Pages
+remains available as an alternative via `pnpm deploy`.
 
 ## Playing
 
@@ -69,7 +76,7 @@ pyxel-prototype/  Python/Pyxel design sandbox (conda env `netinfantry-pyxel`)
 
 Hard constraints (see `AGENTS.md` for the full rules):
 
-- **$0 developer cost** — no server, database, domain, or paid relay. Static PWA on Cloudflare Pages.
+- **$0 developer cost** — no server, database, domain, or paid relay. Static PWA on GitHub Pages (or Cloudflare Pages).
 - **Local hardware** — simulation and rendering run entirely on the player's device.
 - **No anti-cheat** (at this stage) — signatures/hash chains exist for integrity and restore only.
 - **Decentralized saves** — private (local + encrypted backups on friends), friend-history (signed logs), global resource (CRDT).

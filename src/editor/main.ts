@@ -252,7 +252,7 @@ fileInput.addEventListener('change', () => {
 sampleBtn.addEventListener('click', () => {
   const file = SAMPLES[sampleIndex % SAMPLES.length]!;
   sampleIndex++;
-  void load(`/assets/models/${file}`);
+  void load(`${import.meta.env.BASE_URL}assets/models/${file}`);
 });
 exportBtn.addEventListener('click', () => void exportGlb());
 

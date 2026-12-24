@@ -14,7 +14,7 @@ export interface ModelAsset {
   animations: string[];
 }
 
-export const MODEL_BASE_URL = '/assets/models';
+export const MODEL_BASE_URL = `${import.meta.env.BASE_URL}assets/models`;
 
 export const MODEL_ASSETS: Record<EntityModel, ModelAsset> = {
   player: { file: 'player.gltf', animations: [] },
@@ -27,7 +27,7 @@ export interface AudioAsset {
   file: string;
 }
 
-export const AUDIO_BASE_URL = '/assets/audio';
+export const AUDIO_BASE_URL = `${import.meta.env.BASE_URL}assets/audio`;
 
 export const AUDIO_ASSETS: Record<string, AudioAsset> = {
   music: { file: 'adventure.mp3' },
