@@ -112,11 +112,12 @@ worker (sim.worker.ts)
   fixed functions: Select/Deselect ALL, Exit, Text, Console, Select, Expand,
   and four reserved slots). Every tab opens a **content panel** below the bar
   (`ImTab.render` builds it lazily); tabs without one show a placeholder.
-  **Settings** is the first real tab: it hosts the multiplayer **Host/Join**
-  and the **Music** buttons (moved from the top bar) — the top-right bar now
-  keeps only **Export save / Import save** plus a new **Exit** button that
-  tears the game down (worker terminated, session left, loop stopped, audio
-  stopped) to a "Game closed" screen.
+  **Settings** is the control hub, in sections: **Multiplayer** (Host/Join —
+  close the menu and start the session, disabled once a session exists),
+  **Save** (Export save / Import save), **Audio** (Music picker) and
+  **Game** (Exit Game — tears the game down: worker terminated, session left,
+  loop stopped, audio stopped, "Game closed" screen). There is no always-on
+  top bar; everything lives behind `I`.
 - Mod contract (`src/menu/im.ts`): tabs live in the extensible `IM_TABS`
   registry — mods may add tabs; the ten functions in `IM_FUNCTIONS` are a
   **fixed** contract that behaviour packs tune per tab via `handlers` (a `'*'`
