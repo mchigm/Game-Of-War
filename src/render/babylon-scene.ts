@@ -34,7 +34,14 @@ export async function createBabylonRenderer(canvas: HTMLCanvasElement): Promise<
   let backend: 'webgpu' | 'webgl2' = 'webgl2';
   try {
     const webgpu = new WebGPUEngine(canvas);
-    await webgpu.initAsync();
+    // Bound the init so a hung adapter/swapchain can't leave the page stuck on
+    // "loading…" — fall back to WebGL2 instead.
+    await Promise.race([
+      webgpu.initAsync(),
+      new Promise<void>((_, reject) => {
+        setTimeout(() => reject(new Error('WebGPU init timed out')), 4000);
+      }),
+    ]);
     engine = webgpu;
     backend = 'webgpu';
   } catch (err) {
@@ -109,8 +116,15 @@ export async function createBabylonRenderer(canvas: HTMLCanvasElement): Promise<
 
   return {
     backend,
-    resize() {
-      engine.resize();
+    resize(width: number, height: number) {
+      try {
+        // Use the backing-store size the caller computed (high-DPI aware).
+        // engine.resize() reads the CSS size instead and mis-sizes the WebGPU
+        // swapchain, which flashed the screen and crashed on window resize.
+        engine.setSize(width, height);
+      } catch (err) {
+        console.warn('renderer resize failed:', err);
+      }
     },
     render(frame: RenderFrame) {
       const pose = frame.camera;

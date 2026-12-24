@@ -85,6 +85,7 @@ let gossipSeq = 0;
 let gossipLamport = 0;
 let qualityScale = 1;
 let frameEma = 16.7;
+let lastQualityChangeAt = 0;
 let lastFrameAt = 0;
 let diagVisible = false;
 let gpuInfo = "unknown";
@@ -226,9 +227,17 @@ function updateHud(): void {
 }
 
 /** Frame-time driven quality tiers: drop render resolution when slow, recover when fast. */
-function adjustQuality(): void {
-  if (frameEma > 24 && qualityScale > 0.5) qualityScale -= 0.25;
-  else if (frameEma < 13 && qualityScale < 1) qualityScale += 0.25;
+function adjustQuality(now: number): void {
+  // Cooldown stops the resolution (and swapchain) from flip-flopping when frame
+  // time hovers around a threshold, which otherwise flashes the screen.
+  if (now - lastQualityChangeAt < 1000) return;
+  if (frameEma > 24 && qualityScale > 0.5) {
+    qualityScale -= 0.25;
+    lastQualityChangeAt = now;
+  } else if (frameEma < 13 && qualityScale < 1) {
+    qualityScale += 0.25;
+    lastQualityChangeAt = now;
+  }
 }
 
 function updateDiag(): void {
@@ -446,7 +455,7 @@ function frame(now: number): void {
   const dt = lastFrameAt > 0 ? now - lastFrameAt : 16.7;
   lastFrameAt = now;
   frameEma = frameEma * 0.9 + Math.min(dt, 200) * 0.1;
-  adjustQuality();
+  adjustQuality(now);
 
   if (now - lastSent >= TICK_MS) {
     lastSent = now;
