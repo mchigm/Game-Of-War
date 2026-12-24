@@ -49,6 +49,7 @@ src/            TypeScript app (see 02-architecture)
   render/         Renderer interface + Babylon scene + camera
   audio/          Web Audio manager
   input/          keyboard-only (WASD move, arrows look, E+←/→ lean)
+  menu/           integrated menu (IM): I pauses + tab/function pane
   storage/        identity, signed logs, IndexedDB/OPFS, backups, sync
   net/            Trystero session, election, replication, bindings
   world/          CRDT, sector sharding, gossip, anchors

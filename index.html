@@ -18,6 +18,14 @@
       #diag { position: fixed; right: 12px; bottom: 12px; max-width: 90vw; color: #7fd4a8; font: 11px/1.5 ui-monospace, monospace; background: rgba(20, 24, 30, 0.85); padding: 6px 8px; border-radius: 4px; user-select: none; white-space: pre-wrap; }
       #stage { touch-action: none; }
       #minimap { position: fixed; left: 12px; bottom: 12px; width: 160px; height: 160px; image-rendering: pixelated; border: 1px solid #4a5568; background: #1a1e24; }
+      #im { position: fixed; top: 0; left: 50%; transform: translateX(-50%); width: min(560px, 92vw); background: #1c2129; border: 1px solid #4a5568; border-top: none; border-radius: 0 0 8px 8px; padding: 10px; z-index: 10; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
+      #im-tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid #4a5568; padding-bottom: 8px; margin-bottom: 8px; }
+      #im-tabs button { font: 12px system-ui, sans-serif; padding: 4px 10px; border: 1px solid #4a5568; border-radius: 4px; background: #2d3748; color: #dfe6ee; cursor: pointer; }
+      #im-tabs button.active { background: #3b82f6; border-color: #3b82f6; color: #ffffff; }
+      #im-functions { display: flex; flex-direction: column; gap: 4px; }
+      #im-functions button { font: 13px system-ui, sans-serif; text-align: left; padding: 6px 10px; border: 1px solid transparent; border-radius: 4px; background: #232a33; color: #dfe6ee; cursor: pointer; }
+      #im-functions button:hover { background: #2d3748; border-color: #4a5568; }
+      #im-status { margin-top: 8px; color: #7fd4a8; font: 11px/1.5 ui-monospace, monospace; }
       @media (max-width: 640px) {
         #hud { font-size: 14px; left: max(8px, env(safe-area-inset-left)); top: max(8px, env(safe-area-inset-top)); }
         #storage { font-size: 13px; left: max(8px, env(safe-area-inset-left)); top: 44px; }
@@ -41,6 +49,11 @@
     </div>
     <canvas id="stage"></canvas>
     <canvas id="minimap" width="160" height="160"></canvas>
+    <div id="im" hidden>
+      <div id="im-tabs" role="tablist"></div>
+      <div id="im-functions"></div>
+      <div id="im-status"></div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

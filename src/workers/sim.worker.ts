@@ -37,6 +37,14 @@ ctx.addEventListener('message', (event) => {
     world = World.deserialize(msg.state, map);
     inputs.clear();
     ctx.postMessage({ type: 'ready' });
+    if (!timer) timer = setInterval(step, TICK_MS);
+  } else if (msg.type === 'pause') {
+    if (timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+  } else if (msg.type === 'resume') {
+    if (world && !timer) timer = setInterval(step, TICK_MS);
   }
 });
 

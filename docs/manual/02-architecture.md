@@ -100,7 +100,24 @@ worker (sim.worker.ts)
   space — the sim convention: screen-right = −X at yaw 0). Rates are rad/s
   (`VIEW_YAW_RATE` / `VIEW_PITCH_RATE` in `main.ts`); lean eases back to upright.
 - No mouse/pointer-lock: the mouse controls only the page UI.
-- Keys: WASD move, Shift sprint, `V` camera, `I` diagnostics, `M` mute.
+- Keys: WASD move, Shift sprint, `V` camera, `I` menu, `Esc` close menu, `F1` diagnostics, `M` mute.
+
+## Integrated menu (IM) (`src/menu`)
+
+- `I` expands the top pane and **pauses the simulation** (worker `pause`/`resume`
+  messages stop/restart the 30 Hz interval — see `src/workers/sim.worker.ts`).
+  `I`, `Esc`, or the **Exit** function close it.
+- Layout: a horizontal **tab bar** (six tabs: Map, Action, Home, Items,
+  Backpack & Cosmetics, Settings) above a vertical **function list** (ten
+  fixed functions: Select/Deselect ALL, Exit, Text, Console, Select, Expand,
+  and four reserved slots).
+- Mod contract (`src/menu/im.ts`): tabs live in the extensible `IM_TABS`
+  registry — mods may add tabs; the ten functions in `IM_FUNCTIONS` are a
+  **fixed** contract that behaviour packs tune per tab via `handlers` (a `'*'`
+  wildcard runs on every tab). Unimplemented functions show a "reserved" status;
+  tracking issues are filed on GitHub (IM: Text/chat, Console, Select
+  drag-rectangle, Expand contextual menu, per-tab Select All, slots 7–10,
+  multiplayer pause semantics).
 
 ## Storage & identity (`src/storage`)
 

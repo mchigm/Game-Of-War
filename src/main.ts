@@ -18,6 +18,7 @@ import { createPeerBindings, type PeerBindings } from "./net/bindings.ts";
 import { WorldGossip } from "./world/gossip.ts";
 import { audio } from "./audio/audio.ts";
 import { ASSET_FILES, AUDIO_ASSETS, MODEL_ASSETS } from "./assets/manifest.ts";
+import { closeIm, initIm, isImOpen, toggleIm } from "./menu/im.ts";
 import { createOp } from "./world/crdt.ts";
 import { importPublicKey, signPayload } from "./storage/identity.ts";
 import { createNetworkMonitor, createReplicationGuard } from "./net/network.ts";
@@ -86,8 +87,7 @@ let lastScore = 0;
 let renderer: Renderer | null = null;
 let prev: SnapshotMessage | null = null;
 let curr: SnapshotMessage | null = null;
-let prevAt = 0;
-let currAt = 0;
+let prevAt = 0;let currAt = 0;
 
 let mode: Mode = "local";
 let session: MatchSession | null = null;
@@ -200,6 +200,14 @@ const input = bindInput({
     camera.toggleMode();
   },
 });
+
+/** Integrated-menu pause: freeze the sim worker while the pane is open. */
+let paused = false;
+function setPaused(value: boolean): void {
+  if (paused === value) return;
+  paused = value;
+  worker.postMessage({ type: value ? "pause" : "resume" });
+}
 
 function selfId(): number {
   return mode === "client" ? selfPlayerId : 0;
@@ -582,13 +590,16 @@ function frame(now: number): void {
   adjustQuality(now);
 
   // Arrow keys steer the view; E + Left/Right leans it. Rates are rad/s.
-  const view = input.view();
-  const dtSec = dt / 1000;
-  if (view.turnLeft !== 0) camera.addYaw(view.turnLeft * VIEW_YAW_RATE * dtSec);
-  if (view.lookUp !== 0) camera.addPitch(view.lookUp * VIEW_PITCH_RATE * dtSec);
-  camera.setLean(lerp(camera.lean, view.leanRight, Math.min(1, dtSec * 10)));
+  // (Frozen while the integrated menu is open — the game is paused.)
+  if (!paused) {
+    const view = input.view();
+    const dtSec = dt / 1000;
+    if (view.turnLeft !== 0) camera.addYaw(view.turnLeft * VIEW_YAW_RATE * dtSec);
+    if (view.lookUp !== 0) camera.addPitch(view.lookUp * VIEW_PITCH_RATE * dtSec);
+    camera.setLean(lerp(camera.lean, view.leanRight, Math.min(1, dtSec * 10)));
+  }
 
-  if (now - lastSent >= TICK_MS) {
+  if (!paused && now - lastSent >= TICK_MS) {
     lastSent = now;
     const m = input.move();
     const state: InputState = {
@@ -658,8 +669,15 @@ async function start(): Promise<void> {
   } catch {
     gpuInfo = "webgl2";
   }
+  // Integrated menu: I opens the pane and pauses the simulation; Esc/I/Exit close it.
+  initIm({ onOpen: () => setPaused(true), onClose: () => setPaused(false) });
+
   window.addEventListener("keydown", (e) => {
     if (e.code === "KeyI") {
+      toggleIm(); // I: integrated menu (pauses the game)
+    } else if (e.code === "Escape") {
+      if (isImOpen()) closeIm(); // Esc: close the menu
+    } else if (e.code === "F1") {
       diagVisible = !diagVisible;
       diagBox.style.display = diagVisible ? "block" : "none";
     } else if (e.code === "KeyM") {
