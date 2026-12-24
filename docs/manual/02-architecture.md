@@ -121,7 +121,10 @@ worker (sim.worker.ts)
   (no telemetry) → `createReplicationGuard`.
 - **Host/client wiring** (in `main.ts`): slot assignment (`nextSlot`), spectator `-1`,
   announce on peer join + every 10 s, `recordGlobalPickup` (signed `inc` CRDT op), host
-  migration (MVP: re-init a fresh world + reassign slots).
+  migration (MVP: re-init a fresh world + reassign slots). A host that loses the election
+  drops to `client` and resets `selfPlayerId` to `-1` (spectator) so it doesn't keep
+  steering the new host's own player. The `I` overlay shows `mode`, `self`, `peers`, and
+  the latest `tick` for debugging.
 - **Known limits**: live two-browser WebRTC is only validatable on a network with reachable
   Nostr relays; host migration does not hand off authoritative state.
 
