@@ -106,10 +106,12 @@ worker (sim.worker.ts)
   (`VIEW_YAW_RATE` / `VIEW_PITCH_RATE` in `main.ts`); lean eases back to upright.
 - No mouse/pointer-lock: the mouse controls only the page UI.
 - Keys: WASD move, Shift sprint, `V` camera, `I` menu, `Esc` close menu, `F1` diagnostics, `M` mute.
-- **View settings** (`src/settings.ts`): invert options for left/right and up/down,
-  plus five sensitivity sliders (overall × turn-left × turn-right × look-up × look-down);
-  effective rate = base rad/s (yaw 2.4, pitch 1.6) × overall × direction, persisted in
-  localStorage (sanitized on load, no telemetry). Configured in the Settings tab → View.
+- **View & control settings** (`src/settings.ts`): invert options for view axes
+  (left/right, up/down) and movement axes (strafe A/D, forward/back W/S), plus
+  five-slider banks for each — view sensitivity in rad/s (base yaw 2.4 / pitch
+  1.6 × overall × direction) and movement speed multipliers (tuning base speed ×
+  overall × pressed key). Persisted in localStorage (sanitized on load, no
+  telemetry). Configured in the Settings tab → Controls / View.
 
 ## Integrated menu (IM) (`src/menu`)
 
@@ -123,12 +125,14 @@ worker (sim.worker.ts)
   (`ImTab.render` builds it lazily); tabs without one show a placeholder.
   **Settings** is the control hub, in sections: **Multiplayer** (Host/Join —
   close the menu and start the session, disabled once a session exists),
-  **Save** (Export save / Import save), **Audio** (Music picker), **View**
-  (invert left/right + up/down toggles and five sensitivity sliders — overall,
-  turn left, turn right, look up, look down — showing effective rad/s) and
-  **Game** (Exit Game — tears the game down: worker terminated, session left,
-  loop stopped, audio stopped, "Game closed" screen). There is no always-on
-  top bar; everything lives behind `I`.
+  **Controls** (invert strafe A/D + forward/back W/S toggles and five per-key
+  speed sliders — overall, forward, back, strafe left, strafe right — showing
+  the combined multiplier), **Save** (Export save / Import save), **Audio**
+  (Music picker), **View** (invert left/right + up/down toggles and five
+  sensitivity sliders — overall, turn left, turn right, look up, look down —
+  showing effective rad/s) and **Game** (Exit Game — tears the game down:
+  worker terminated, session left, loop stopped, audio stopped, "Game closed"
+  screen). There is no always-on top bar; everything lives behind `I`.
 - Mod contract (`src/menu/im.ts`): tabs live in the extensible `IM_TABS`
   registry — mods may add tabs; the ten functions in `IM_FUNCTIONS` are a
   **fixed** contract that behaviour packs tune per tab via `handlers` (a `'*'`

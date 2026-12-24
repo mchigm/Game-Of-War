@@ -73,3 +73,69 @@ export function saveViewSettings(settings: ViewSettings, storage: Storage = wind
     // storage full/blocked — settings stay session-only
   }
 }
+
+// ---------------------------------------------------------------------------
+// Movement (control) settings — the same shape as the view settings: invert
+// options per axis plus per-key speed multipliers. Effective speed (world
+// units/s) = tuning base speed × overall × the pressed key's multiplier.
+// ---------------------------------------------------------------------------
+
+export interface MovementSensitivity {
+  /** Multiplier applied to every direction (0.1–3). */
+  overall: number;
+  forward: number;
+  back: number;
+  left: number;
+  right: number;
+}
+
+export interface MovementSettings {
+  /** Swap A/D strafing. */
+  invertStrafe: boolean;
+  /** Swap W/S forward/back. */
+  invertForwardBack: boolean;
+  sensitivity: MovementSensitivity;
+}
+
+export const DEFAULT_MOVEMENT_SETTINGS: MovementSettings = {
+  invertStrafe: false,
+  invertForwardBack: false,
+  sensitivity: { overall: 1, forward: 1, back: 1, left: 1, right: 1 },
+};
+
+/** Coerce untrusted data into a valid MovementSettings. */
+export function sanitizeMovementSettings(raw: unknown): MovementSettings {
+  const r = (raw ?? {}) as Partial<MovementSettings>;
+  const sens = (r.sensitivity ?? {}) as Partial<MovementSensitivity>;
+  return {
+    invertStrafe: r.invertStrafe === true,
+    invertForwardBack: r.invertForwardBack === true,
+    sensitivity: {
+      overall: clampFactor(Number(sens.overall) || 1),
+      forward: clampFactor(Number(sens.forward) || 1),
+      back: clampFactor(Number(sens.back) || 1),
+      left: clampFactor(Number(sens.left) || 1),
+      right: clampFactor(Number(sens.right) || 1),
+    },
+  };
+}
+
+const MOVEMENT_STORAGE_KEY = 'netinfantry.movementSettings';
+
+export function loadMovementSettings(storage: Storage = window.localStorage): MovementSettings {
+  try {
+    const raw = storage.getItem(MOVEMENT_STORAGE_KEY);
+    if (raw) return sanitizeMovementSettings(JSON.parse(raw) as unknown);
+  } catch {
+    // corrupted/blocked storage → defaults
+  }
+  return { ...DEFAULT_MOVEMENT_SETTINGS, sensitivity: { ...DEFAULT_MOVEMENT_SETTINGS.sensitivity } };
+}
+
+export function saveMovementSettings(settings: MovementSettings, storage: Storage = window.localStorage): void {
+  try {
+    storage.setItem(MOVEMENT_STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    // storage full/blocked — settings stay session-only
+  }
+}

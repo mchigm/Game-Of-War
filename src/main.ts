@@ -11,6 +11,7 @@ import { mapToJson, unpackGowmap } from "./sim/gowmap.ts";
 import type { InputState, SnapshotMessage, WorkerOut } from "./sim/protocol.ts";
 import { TICK_MS } from "./sim/tick.ts";
 import { bindInput } from "./input.ts";
+import type { MoveState } from "./input.ts";
 import { StorageService } from "./storage/storage.ts";
 import { MatchSession } from "./net/session.ts";
 import type { NetSnapshot } from "./net/messages.ts";
@@ -20,7 +21,9 @@ import { audio } from "./audio/audio.ts";
 import { ASSET_FILES, AUDIO_ASSETS, MODEL_ASSETS } from "./assets/manifest.ts";
 import { closeIm, initIm, isImOpen, toggleIm, IM_TABS } from "./menu/im.ts";
 import {
+  loadMovementSettings,
   loadViewSettings,
+  saveMovementSettings,
   saveViewSettings,
   SENSITIVITY_MAX,
   SENSITIVITY_MIN,
@@ -69,6 +72,24 @@ const VIEW_YAW_RATE = 2.4;
 const VIEW_PITCH_RATE = 1.6;
 /** View prefs (invert axes + sensitivity), persisted in localStorage. */
 const viewSettings = loadViewSettings();
+/** Movement prefs (invert axes + per-key speed), persisted in localStorage. */
+const movementSettings = loadMovementSettings();
+
+/**
+ * Apply movement settings to raw key input: per-key speed factors (keyed on
+ * the pressed key — W/S/A/D) then the invert options. The sim multiplies the
+ * resulting vector by the tuning base speed.
+ */
+function applyMovementSettings(m: MoveState): MoveState {
+  const s = movementSettings.sensitivity;
+  const zFactor = (m.z > 0 ? s.forward : s.back) * s.overall;
+  const xFactor = (m.x > 0 ? s.right : s.left) * s.overall;
+  return {
+    x: m.x * xFactor * (movementSettings.invertStrafe ? -1 : 1),
+    z: m.z * zFactor * (movementSettings.invertForwardBack ? -1 : 1),
+    sprint: m.sprint,
+  };
+}
 
 type Mode = "local" | "host" | "client";
 const MAX_PLAYERS = 10;
@@ -623,7 +644,7 @@ function frame(now: number): void {
 
   if (!paused && now - lastSent >= TICK_MS) {
     lastSent = now;
-    const m = input.move();
+    const m = applyMovementSettings(input.move());
     const state: InputState = {
       moveX: m.x,
       moveZ: m.z,
@@ -748,37 +769,7 @@ async function start(): Promise<void> {
       settingsJoinButton = joinBtn;
       panel.append(hostBtn, joinBtn);
 
-      panel.appendChild(section("Save"));
-
-      const exportBtn = document.createElement("button");
-      exportBtn.type = "button";
-      exportBtn.textContent = "Export save";
-      exportBtn.addEventListener("click", () => {
-        void storage.exportPrivate().then((json) => {
-          if (json) {
-            download("netinfantry-save.json", json);
-            storageStatus.textContent = "Exported netinfantry-save.json";
-          }
-        });
-      });
-
-      const importBtn = document.createElement("button");
-      importBtn.type = "button";
-      importBtn.textContent = "Import save";
-      importBtn.addEventListener("click", () => importInput.click());
-      panel.append(exportBtn, importBtn);
-
-      panel.appendChild(section("Audio"));
-
-      const musicBtn = document.createElement("button");
-      musicBtn.type = "button";
-      musicBtn.textContent = "Music…";
-      musicBtn.addEventListener("click", () => musicInput.click());
-      panel.appendChild(musicBtn);
-
-      panel.appendChild(section("View"));
-
-      // Invert toggles (state shown with a ✓ prefix).
+      // Shared helpers for the Controls/View sections: ✓ toggles + live sliders.
       const toggle = (label: string, initial: boolean, apply: (on: boolean) => void): void => {
         const btn = document.createElement("button");
         btn.type = "button";
@@ -793,17 +784,6 @@ async function start(): Promise<void> {
         });
         panel.appendChild(btn);
       };
-      toggle("Invert left/right", viewSettings.invertX, (on) => {
-        viewSettings.invertX = on;
-        saveViewSettings(viewSettings);
-      });
-      toggle("Invert up/down", viewSettings.invertY, (on) => {
-        viewSettings.invertY = on;
-        saveViewSettings(viewSettings);
-      });
-
-      // Sensitivity sliders: overall × per-direction; the readout shows the
-      // effective rad/s (base rate × overall × direction), updated live.
       const displays: Array<{ span: HTMLSpanElement; text: () => string }> = [];
       const refreshDisplays = (): void => {
         for (const d of displays) d.span.textContent = d.text();
@@ -839,6 +819,81 @@ async function start(): Promise<void> {
         panel.appendChild(row);
       };
 
+      panel.appendChild(section("Controls"));
+
+      toggle("Invert strafe left/right", movementSettings.invertStrafe, (on) => {
+        movementSettings.invertStrafe = on;
+        saveMovementSettings(movementSettings);
+      });
+      toggle("Invert forward/back", movementSettings.invertForwardBack, (on) => {
+        movementSettings.invertForwardBack = on;
+        saveMovementSettings(movementSettings);
+      });
+
+      const msens = movementSettings.sensitivity;
+      slider("Overall ×", msens.overall, (v) => {
+        msens.overall = v;
+        saveMovementSettings(movementSettings);
+      }, () => `${msens.overall.toFixed(2)}×`);
+      slider("Forward (W)", msens.forward, (v) => {
+        msens.forward = v;
+        saveMovementSettings(movementSettings);
+      }, () => `${(msens.overall * msens.forward).toFixed(2)}×`);
+      slider("Back (S)", msens.back, (v) => {
+        msens.back = v;
+        saveMovementSettings(movementSettings);
+      }, () => `${(msens.overall * msens.back).toFixed(2)}×`);
+      slider("Strafe left (A)", msens.left, (v) => {
+        msens.left = v;
+        saveMovementSettings(movementSettings);
+      }, () => `${(msens.overall * msens.left).toFixed(2)}×`);
+      slider("Strafe right (D)", msens.right, (v) => {
+        msens.right = v;
+        saveMovementSettings(movementSettings);
+      }, () => `${(msens.overall * msens.right).toFixed(2)}×`);
+      refreshDisplays();
+
+      panel.appendChild(section("Save"));
+
+      const exportBtn = document.createElement("button");
+      exportBtn.type = "button";
+      exportBtn.textContent = "Export save";
+      exportBtn.addEventListener("click", () => {
+        void storage.exportPrivate().then((json) => {
+          if (json) {
+            download("netinfantry-save.json", json);
+            storageStatus.textContent = "Exported netinfantry-save.json";
+          }
+        });
+      });
+
+      const importBtn = document.createElement("button");
+      importBtn.type = "button";
+      importBtn.textContent = "Import save";
+      importBtn.addEventListener("click", () => importInput.click());
+      panel.append(exportBtn, importBtn);
+
+      panel.appendChild(section("Audio"));
+
+      const musicBtn = document.createElement("button");
+      musicBtn.type = "button";
+      musicBtn.textContent = "Music…";
+      musicBtn.addEventListener("click", () => musicInput.click());
+      panel.appendChild(musicBtn);
+
+      panel.appendChild(section("View"));
+
+      toggle("Invert left/right", viewSettings.invertX, (on) => {
+        viewSettings.invertX = on;
+        saveViewSettings(viewSettings);
+      });
+      toggle("Invert up/down", viewSettings.invertY, (on) => {
+        viewSettings.invertY = on;
+        saveViewSettings(viewSettings);
+      });
+
+      // Sensitivity sliders: overall × per-direction; the readout shows the
+      // effective rad/s (base rate × overall × direction), updated live.
       const sens = viewSettings.sensitivity;
       slider("Overall ×", sens.overall, (v) => {
         sens.overall = v;
