@@ -33,10 +33,10 @@ pixel-art/chiptune design sandbox.
 
 ## Responsibilities
 
-- **Artifacts**: models (`.gltf`/`.glb` via `src/assets/manifest.ts`), textures
-  (128–512-colour PNG/WebP), 16-colour pixel art (Pyxel editor →
+- **Artifacts**: models (`.gltf`/`.glb` via the drop-in folder `assets-src/models/`),
+  textures (128–512-colour PNG/WebP), 16-colour pixel art (Pyxel editor →
   `assets-src/pyxel/netinfantry.pyxres` → `pnpm assets`), chiptune + audio
-  (Pyxel/DAW → MP3 → `public/assets/audio/`), tuning (`design/tuning.json`, shared
+  (Pyxel/DAW → MP3 → `assets-src/audio/`), tuning (`design/tuning.json`, shared
   with the Pyxel sandbox).
 - **Features**: simulation (`src/sim`), rendering (`src/render/babylon-scene.ts`),
   networking (`src/net`), storage (`src/storage`), global world (`src/world`), audio

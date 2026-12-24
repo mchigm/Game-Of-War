@@ -1,10 +1,11 @@
 // Generates placeholder .gltf models (a two-cube "player", a tall "enemy",
-// a small "item") into public/assets/models/. These prove the .gltf -> Babylon
-// load path for M1; M2 replaces them with authored .glb from PlayCanvas/Blender.
+// a small "item") into assets-src/models/ (copied to public/assets/models/ by
+// the asset scanner). These prove the .gltf -> Babylon load path for M1; M2
+// replaces them with authored .glb from PlayCanvas/Blender.
 // Run via `pnpm assets` (or `node tools/make-models.mjs`).
 import { mkdirSync, writeFileSync } from 'node:fs';
 
-const OUT = new URL('../public/assets/models/', import.meta.url);
+const OUT = new URL('../assets-src/models/', import.meta.url);
 
 /** A flat-shaded unit cube: 24 verts (position + normal), 36 indices. */
 function cubeGeometry() {

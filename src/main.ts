@@ -17,7 +17,7 @@ import type { NetSnapshot } from "./net/messages.ts";
 import { createPeerBindings, type PeerBindings } from "./net/bindings.ts";
 import { WorldGossip } from "./world/gossip.ts";
 import { audio } from "./audio/audio.ts";
-import { AUDIO_ASSETS, MODEL_ASSETS } from "./assets/manifest.ts";
+import { ASSET_FILES, AUDIO_ASSETS, MODEL_ASSETS } from "./assets/manifest.ts";
 import { createOp } from "./world/crdt.ts";
 import { importPublicKey, signPayload } from "./storage/identity.ts";
 import { createNetworkMonitor, createReplicationGuard } from "./net/network.ts";
@@ -275,11 +275,13 @@ function updateDiag(): void {
   const fps = frameEma > 0 ? Math.round(1000 / frameEma) : 0;
   const audioState = audio.isUnlocked ? (audio.isMuted ? "muted" : "on") : "locked";
   const musicLabel = audio.customMusicName ? ` (${audio.customMusicName})` : "";
+  const assetCount =
+    ASSET_FILES.audio.length + ASSET_FILES.models.length + ASSET_FILES.ui.length;
   diagBox.textContent =
     `backend ${renderer?.backend ?? "—"} | gpu ${gpuInfo} | fps ${fps} | ` +
     `quality ${qualityScale.toFixed(2)} | mode ${mode} | self ${selfPlayerId} | peers ${session?.peerIds.length ?? 0} | ` +
     `tick ${curr?.tick ?? 0} | models ${Object.keys(MODEL_ASSETS).length} | audio ${audioState}${musicLabel} | ` +
-    `events ${storage.privateEventCount} | map ${worldMap.id} | id ${storage.identity?.fingerprint.slice(0, 12) ?? "—"} | no telemetry`;
+    `assets ${assetCount} | events ${storage.privateEventCount} | map ${worldMap.id} | id ${storage.identity?.fingerprint.slice(0, 12) ?? "—"} | no telemetry`;
 }
 
 async function updateStorageStatus(): Promise<void> {
