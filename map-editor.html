@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NetInfantry Map Editor</title>
+    <style>
+      html, body { margin: 0; background: #161a20; color: #dfe6ee; font: 13px/1.5 system-ui, sans-serif; }
+      #app { padding: 12px; }
+      #top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+      button { font: 12px system-ui, sans-serif; padding: 4px 10px; border: 1px solid #4a5568; border-radius: 4px; background: #2d3748; color: #dfe6ee; cursor: pointer; }
+      button.active { background: #4a5568; }
+      #palette { display: flex; gap: 6px; }
+      .swatch { width: 22px; height: 22px; border: 1px solid #4a5568; border-radius: 3px; cursor: pointer; }
+      .swatch.active { outline: 2px solid #7fd4a8; }
+      #status { margin-top: 8px; color: #9fb0c0; }
+      #canvas { image-rendering: pixelated; background: #000; border: 1px solid #4a5568; display: block; }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div id="top">
+        <button id="open">Open .gowmap</button>
+        <button id="sample">Load sample</button>
+        <button id="export">Export .gowmap</button>
+        <span>Tool:</span>
+        <button id="t-brush" class="active">Brush</button>
+        <button id="t-eraser">Eraser</button>
+        <button id="t-eyedropper">Eyedropper</button>
+        <span>Tiles:</span>
+        <div id="palette"></div>
+      </div>
+      <canvas id="canvas" width="640" height="640"></canvas>
+      <div id="status">Loading…</div>
+    </div>
+    <input id="file" type="file" accept=".gowmap,.zip" hidden />
+    <script type="module" src="/src/mapeditor/main.ts"></script>
+  </body>
+</html>

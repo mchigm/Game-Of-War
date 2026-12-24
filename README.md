@@ -38,6 +38,7 @@ pnpm deploy       # Cloudflare Pages alternative (wrangler pages deploy dist, ne
 
 Dev tools (served by `pnpm dev`):
 - **Model editor** — `http://127.0.0.1:5173/model-editor.html` (offline `.glb` tuner).
+- **Map editor** — `http://127.0.0.1:5173/map-editor.html` (open/edit/export `.gowmap`).
 
 ## Deploy
 

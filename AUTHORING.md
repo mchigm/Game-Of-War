@@ -101,4 +101,13 @@ left/right-click paint/erase, `P` saves back to `map.json`. `--play` tests movem
 with the same collision the game uses; `--smoke` is a headless self-test. Then
 `pnpm map:pack <id>` rebuilds the `.gowmap`.
 
+### Editing in the browser
+
+`pnpm dev` → open `http://127.0.0.1:5173/map-editor.html`. Open a `.gowmap` (or
+"Load sample"), paint with the **brush/eraser/eyedropper** tools (drag left), pan
+(drag right), zoom (wheel), pick tiles (`0`–`3` or the swatches), then **Export
+`.gowmap`**. The editor is driven by a headless `MapDocument` core
+(`src/mapeditor/document.ts`) + a tool registry (`src/mapeditor/tools.ts`), so new
+tools/tiles and MCP/ACP adapters can plug in without touching the render loop.
+
 Full plan: `docs/plans/full-game-map.md`.

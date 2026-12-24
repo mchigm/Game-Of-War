@@ -5,7 +5,7 @@ export default defineConfig({
   build: {
     target: 'es2023',
     rollupOptions: {
-      input: { main: 'index.html', editor: 'model-editor.html' },
+      input: { main: 'index.html', editor: 'model-editor.html', mapeditor: 'map-editor.html' },
     },
   },
   test: {
