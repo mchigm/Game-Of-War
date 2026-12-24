@@ -1,0 +1,139 @@
+import {
+  Color3,
+  DirectionalLight,
+  Engine,
+  HemisphericLight,
+  MeshBuilder,
+  Scene,
+  SceneLoader,
+  StandardMaterial,
+  TransformNode,
+  UniversalCamera,
+  Vector3,
+  type AbstractEngine,
+} from '@babylonjs/core';
+// Side-effect import: registers the file loaders (incl. glTF).
+import '@babylonjs/loaders';
+import { WebGPUEngine } from '@babylonjs/core/Engines/webgpuEngine';
+import type { Renderer, RenderEntity, RenderFrame } from './renderer.ts';
+
+/** Model file per entity kind (loaded from /assets/models/<kind>.gltf). */
+const MODEL_FILES: Record<string, string> = {
+  player: 'player.gltf',
+  enemy: 'enemy.gltf',
+  item: 'item.gltf',
+};
+
+interface EntityNode {
+  root: TransformNode;
+  box: TransformNode; // placeholder, replaced once the model loads
+}
+
+/**
+ * Babylon.js renderer (WebGPU engine with WebGL2 fallback). Reuses the shared
+ * `Renderer` interface so `main.ts` keeps driving its own rAF loop and snapshot
+ * interpolation; this layer only positions/rotates/scales one node per entity
+ * and renders a frame.
+ */
+export async function createBabylonRenderer(canvas: HTMLCanvasElement): Promise<Renderer> {
+  let engine: AbstractEngine;
+  let backend: 'webgpu' | 'webgl2' = 'webgl2';
+  try {
+    const webgpu = new WebGPUEngine(canvas);
+    await webgpu.initAsync();
+    engine = webgpu;
+    backend = 'webgpu';
+  } catch (err) {
+    console.warn('Babylon WebGPU unavailable, falling back to WebGL2:', err);
+    engine = new Engine(canvas, true);
+    backend = 'webgl2';
+  }
+
+  const scene = new Scene(engine);
+  scene.clearColor = new Color3(0.1, 0.12, 0.16).toColor4(1);
+
+  new HemisphericLight('hemi', new Vector3(0, 1, 0), scene).intensity = 0.55;
+  new DirectionalLight('sun', new Vector3(0.4, -1, -0.3), scene).intensity = 0.7;
+
+  const camera = new UniversalCamera('cam', new Vector3(0, 4, -8), scene);
+  camera.minZ = 0.05;
+  camera.maxZ = 500;
+
+  const ground = MeshBuilder.CreateGround('ground', { width: 400, height: 400 }, scene);
+  const groundMat = new StandardMaterial('groundMat', scene);
+  groundMat.diffuseColor = new Color3(0.12, 0.15, 0.2);
+  ground.material = groundMat;
+
+  // Load the entity models (non-fatal: boxes remain as placeholders).
+  const modelRoots = new Map<string, TransformNode>();
+  for (const [kind, file] of Object.entries(MODEL_FILES)) {
+    try {
+      const result = await SceneLoader.ImportMeshAsync('', '/assets/models/', file, scene);
+      const root = new TransformNode(`${kind}-root`, scene);
+      for (const mesh of result.meshes) mesh.setParent(root);
+      root.setEnabled(true);
+      modelRoots.set(kind, root);
+    } catch (err) {
+      console.warn(`model ${file} not loaded, using box placeholder:`, err);
+    }
+  }
+
+  const entities = new Map<number, EntityNode>();
+
+  function ensureEntity(id: number, e: RenderEntity): EntityNode {
+    let node = entities.get(id);
+    if (node) return node;
+    const root = new TransformNode(`entity-${id}`, scene);
+    const boxRoot = MeshBuilder.CreateBox(`box-${id}`, { size: 1 }, scene);
+    boxRoot.setParent(root);
+    const boxMat = new StandardMaterial(`boxmat-${id}`, scene);
+    boxMat.diffuseColor = new Color3(e.color[0], e.color[1], e.color[2]);
+    boxRoot.material = boxMat;
+
+    // Swap in the real model once available.
+    const model = e.model ? modelRoots.get(e.model) : undefined;
+    if (model) {
+      boxRoot.setEnabled(false);
+      const clone = model.clone(`${e.model}-${id}`, null) as TransformNode;
+      clone.setParent(root);
+    }
+
+    node = { root, box: boxRoot };
+    entities.set(id, node);
+    return node;
+  }
+
+  let elapsed = 0;
+
+  return {
+    backend,
+    resize() {
+      engine.resize();
+    },
+    render(frame: RenderFrame) {
+      const pose = frame.camera;
+      camera.position.set(pose.eye[0], pose.eye[1], pose.eye[2]);
+      camera.setTarget(new Vector3(pose.target[0], pose.target[1], pose.target[2]));
+      camera.fov = pose.fovYRad;
+
+      for (const e of frame.entities) {
+        const node = ensureEntity(e.id, e);
+        node.root.position.set(e.pos[0], e.pos[1], e.pos[2]);
+        node.root.rotation.y = e.yaw;
+        node.root.scaling.setAll(e.scale);
+      }
+
+      // Simple idle "bob" for the local player (id 0) — stand-in for real
+      // animation, which arrives with authored glTF animations in M2.
+      elapsed += engine.getDeltaTime() / 1000;
+      const player = entities.get(0);
+      if (player) player.root.position.y = (frame.entities.find((e) => e.id === 0)?.pos[1] ?? 0) + Math.abs(Math.sin(elapsed * 4)) * 0.15;
+
+      scene.render();
+    },
+    dispose() {
+      scene.dispose();
+      engine.dispose();
+    },
+  };
+}

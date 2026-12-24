@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Browser-only, peer-to-peer real-time infantry game. TypeScript + Vite, pnpm. P0–P5 implemented: single-player slice, storage, Trystero networking, replication, global world, binding layer, and P5 polish/degrade paths. Remaining: live WebRTC two-browser validation on a relay-reachable network.
+Browser-only, peer-to-peer real-time infantry game. TypeScript + Vite, pnpm. P0–P5 implemented; **M1 (asset + audio pipeline)** adds the Babylon.js renderer (WebGPU→WebGL2), a Web Audio module, and `pnpm assets` (Pyxel art/audio export + placeholder models). Remaining: live WebRTC two-browser validation on a relay-reachable network; M2 (real authored models/textures); M3 (ship).
 
 ## Commands
 
@@ -11,6 +11,7 @@ Use pnpm (lockfile is `pnpm-lock.yaml`; `packageManager` pins pnpm). Toolchain: 
 - `pnpm test` — `vitest run`, all `src/**/*.test.ts`.
 - `pnpm vitest run src/sim/tick.test.ts` — run one test file.
 - `pnpm build` — `pnpm typecheck && vite build`. It does **not** run tests; run `pnpm test` separately.
+- `pnpm assets` — regenerates placeholder `.gltf` models (`tools/make-models.mjs`) and renders Pyxel chiptune WAVs + the editable `.pyxres` (`tools/export-pyxel.py` via conda env `netinfantry-pyxel`).
 
 No linter/formatter, CI, or backend config exists. Do not add tooling that implies a server.
 
@@ -28,7 +29,7 @@ No linter/formatter, CI, or backend config exists. Do not add tooling that impli
 - `src/sim/` is pure simulation: no DOM, no timers, no implicit `Date.now()`. Advance only through `TickClock` (`src/sim/tick.ts`, 30 Hz) so behavior is independent of render rate and testable in Vitest's `node` environment.
 - Tests live next to code as `*.test.ts`. Vitest runs in the `node` environment by default and jsdom is not installed — keep sim tests DOM-free, or add a DOM environment deliberately if a test truly needs one.
 - TypeScript is strict with `verbatimModuleSyntax` (use `import type`), `noUncheckedIndexedAccess`, and `noUnusedLocals/Parameters`. Relative imports include the `.ts` extension (`allowImportingTsExtensions`).
-- Module boundaries: `src/core` (RNG, math, shared types), `src/sim` (pure deterministic rules/tick, multi-player capable, worker-transportable), `src/workers` (worker shells), `src/render` (renderer interface + WebGPU/WebGL2 backends + camera), `src/input` (keyboard/mouse, camera toggle), `src/storage` (identity, IndexedDB/OPFS, signed hash-chained logs, save export/import), `src/net` (Trystero session, host election, wire messages).
+- Module boundaries: `src/core` (RNG, math, shared types), `src/sim` (pure deterministic rules/tick, multi-player capable, worker-transportable), `src/workers` (worker shells), `src/render` (renderer interface + `babylon-scene.ts` — Babylon.js WebGPU→WebGL2; the old `webgpu.ts`/`webgl2.ts`/`math.ts` are superseded but kept for reference), `src/audio` (Web Audio manager), `src/input` (keyboard/mouse, camera toggle), `src/storage` (identity, IndexedDB/OPFS, signed hash-chained logs, save export/import), `src/net` (Trystero session, host election, wire messages).
 - Storage byte types use `Bytes = Uint8Array<ArrayBuffer>` from `src/storage/hash.ts` (WebCrypto's `BufferSource` rejects `Uint8Array<ArrayBufferLike>` under the strict typed-array generics).
 - Identity private key is non-extractable ECDSA P-256; save exports are self-verifying (carry the public JWK) and reject tampered logs.
 - The main thread never mutates sim state; it reads the worker's snapshots and interpolates between the last two for rendering. All state changes happen in the sim worker via the message protocol in `src/sim/protocol.ts`.
@@ -36,7 +37,7 @@ No linter/formatter, CI, or backend config exists. Do not add tooling that impli
 
 ## Locked decisions (2026-12-23)
 
-- 3D, thin custom renderer: WebGPU backend + WebGL2 fallback, no engine dependency.
+- **Babylon.js runtime** (WebGPU engine with WebGL2 fallback) — revised from the earlier "thin custom renderer, no engine dependency" decision. The sim worker, storage, and networking layers are unchanged.
 - P0 (single-player slice) is built before any networking.
 - Global world must persist with zero player tabs open: volunteer anchors (always-on peer running the same code headless; 2+ for redundancy) plus an optional free-tier Cloudflare Durable Object snapshot seed as a dumb blob store (no game logic, swappable adapter).
 - Desktop-first: Chromium is the primary target; mobile is playable but not a performance target (WebGL2 = reduced quality).
@@ -68,6 +69,13 @@ No linter/formatter, CI, or backend config exists. Do not add tooling that impli
 - `main.ts` in host/client mode: hello broadcast on join, announce (log heads + world summary + encrypted private-save pin) on peer join and every 10 s; the host records a signed `inc` CRDT op for global pickups on score increase.
 - URL shortcuts: `#host` creates a room; `#join=CODE` joins one (also via `hashchange`). Two peers that have not met yet each self-elect as host — this resolves when signaling connects them (smallest peer id wins).
 - Trystero types require JSON-serializable payloads; message types with `unknown` fields need `makeAction<...>(name as never)` casts (see `session.ts`).
+
+## Asset & audio pipeline (M1)
+
+- `src/render/babylon-scene.ts`: Babylon.js engine (WebGPU with WebGL2 fallback) conforming to the shared `Renderer` interface; `main.ts` keeps driving its own rAF + snapshot interpolation, this layer only positions one node per entity and calls `scene.render()`. Per-entity `model` (kind) loads `public/assets/models/<kind>.gltf` and falls back to a colored box.
+- `src/audio/audio.ts`: renderer-independent Web Audio manager (`AudioManager` + singleton `audio`): decode OGG/MP3/WAV, looped music, one-shot SFX, volume/mute, unlocked on first user gesture. `M` toggles mute; pickup plays `pickup.wav`; `music.wav` loops.
+- `tools/`: `make-models.mjs` (placeholder `.gltf`: two-cube player, taller enemy, small item), `export-pyxel.py` (renders `pickup.wav`/`music.wav` + writes `assets-src/pyxel/netinfantry.pyxres`), `assets.mjs` (orchestrator; calls the env's Python by absolute path, conda is best-effort).
+- Known quirk: Babylon 9.40 WebGPU logs `[Frame 0] Destroyed texture used in a submit` warnings at startup (self-suppressing, non-functional; macOS swapchain). WebGL2 fallback is clean.
 
 ## Pyxel design sandbox
 

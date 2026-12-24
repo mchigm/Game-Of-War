@@ -2,8 +2,7 @@
 // built by Claude Sonnet 5.6 + DeepSeek V4 Pro
 
 import { Camera } from "./render/camera.ts";
-import { createWebGPURenderer } from "./render/webgpu.ts";
-import { createWebGL2Renderer } from "./render/webgl2.ts";
+import { createBabylonRenderer } from "./render/babylon-scene.ts";
 import type { Renderer, RenderEntity } from "./render/renderer.ts";
 import type { EntityKind } from "./sim/types.ts";
 import type { InputState, SnapshotMessage, WorkerOut } from "./sim/protocol.ts";
@@ -14,6 +13,7 @@ import { MatchSession } from "./net/session.ts";
 import type { NetSnapshot } from "./net/messages.ts";
 import { createPeerBindings, type PeerBindings } from "./net/bindings.ts";
 import { WorldGossip } from "./world/gossip.ts";
+import { audio } from "./audio/audio.ts";
 import { createOp } from "./world/crdt.ts";
 import { importPublicKey, signPayload } from "./storage/identity.ts";
 import { createNetworkMonitor, createReplicationGuard } from "./net/network.ts";
@@ -95,6 +95,14 @@ function deviceRatio(): number {
   return Math.min(window.devicePixelRatio || 1, 2) * qualityScale;
 }
 
+/** Sets the canvas backing size from its CSS size — call before renderer creation. */
+function sizeCanvas(): void {
+  const w = Math.max(1, Math.floor(stage.clientWidth * deviceRatio()));
+  const h = Math.max(1, Math.floor(stage.clientHeight * deviceRatio()));
+  stage.width = w;
+  stage.height = h;
+}
+
 function resize(): void {
   if (!renderer) return;
   const w = Math.max(1, Math.floor(stage.clientWidth * deviceRatio()));
@@ -123,6 +131,7 @@ function applySnapshot(msg: SnapshotMessage): void {
         score: msg.score,
         tick: msg.tick,
       });
+    void audio.playSfx("pickup");
     if (mode === "host") void recordGlobalPickup(delta);
   }
 }
@@ -192,6 +201,7 @@ function buildEntities(now: number): RenderEntity[] {
       yaw: e.yaw,
       scale: SCALE[e.kind],
       color,
+      model: e.kind,
     };
   });
 }
@@ -459,12 +469,8 @@ function frame(now: number): void {
 }
 
 async function start(): Promise<void> {
-  try {
-    renderer = await createWebGPURenderer(stage);
-  } catch (err) {
-    console.warn("WebGPU unavailable, falling back to WebGL2:", err);
-    renderer = createWebGL2Renderer(stage);
-  }
+  sizeCanvas();
+  renderer = await createBabylonRenderer(stage);
 
   await storage.init();
   await storage.appendPrivate("p:session", {
@@ -474,6 +480,18 @@ async function start(): Promise<void> {
   storageReady = true;
   await updateStorageStatus();
   setInterval(() => void updateStorageStatus(), 5000);
+
+  // Audio: unlock on first user gesture, then start music. Telemetry-free.
+  const unlockAudio = (): void => {
+    void audio.unlock().then(() => {
+      void audio.playMusic("music");
+      void audio.loadSfx("pickup");
+    });
+    window.removeEventListener("pointerdown", unlockAudio);
+    window.removeEventListener("keydown", unlockAudio);
+  };
+  window.addEventListener("pointerdown", unlockAudio);
+  window.addEventListener("keydown", unlockAudio);
 
   // Local diagnostics (telemetry-free: never sent anywhere). Toggle with I.
   try {
@@ -492,6 +510,8 @@ async function start(): Promise<void> {
     if (e.code === "KeyI") {
       diagVisible = !diagVisible;
       diagBox.style.display = diagVisible ? "block" : "none";
+    } else if (e.code === "KeyM") {
+      audio.setMuted(!audio.isMuted);
     }
   });
   setInterval(updateDiag, 1000);

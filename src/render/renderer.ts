@@ -6,6 +6,8 @@ export interface RenderEntity {
   yaw: number;
   scale: number;
   color: [number, number, number];
+  /** Optional model asset id (e.g. 'player' | 'enemy' | 'item'). */
+  model?: string;
 }
 
 export interface RenderFrame {
