@@ -92,7 +92,8 @@ const movementSettings = loadMovementSettings();
 function applyMovementSettings(m: MoveState): MoveState {
   const s = movementSettings.sensitivity;
   const zFactor = (m.z > 0 ? s.forward : s.back) * s.overall;
-  const xFactor = (m.x > 0 ? s.right : s.left) * s.overall;
+  // x > 0 = A (strafe left), x < 0 = D (strafe right) — matches the key labels.
+  const xFactor = (m.x > 0 ? s.left : s.right) * s.overall;
   return {
     x: m.x * xFactor * (movementSettings.invertStrafe ? -1 : 1),
     z: m.z * zFactor * (movementSettings.invertForwardBack ? -1 : 1),
