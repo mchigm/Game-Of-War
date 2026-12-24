@@ -67,6 +67,16 @@ worker (sim.worker.ts)
 
 ## Rendering (`src/render`)
 
+- **Humanoid hitboxes** (`src/sim/hitbox.ts`, pure): every humanoid (players and
+  enemies alike) shares one layout — legs (2 boxes .10×.175×.95), body (oval
+  .225×.15×.6), neck (cylinder .05³), head (ellipsoid .15×.175×.10), arms (4 boxes:
+  per side .075×.10×.15 upper + .025×.20×.5 forearm). The whole-body collision
+  AABB is `0.75 × totalWidth` (person width .375 ± .1875 lean) × 0.22 deep × the
+  pose's current height (standing 1.7). `pointInPart`/`aabbOverlap` are the
+  shape-aware hit tests; `World.hitboxesForEntity(id)` exposes them per entity.
+  Settings → Debug → **Show collision boxes** renders the wireframe AABBs
+  (not the part hitboxes) via `Renderer.setDebugBoxes`.
+
 - `Renderer` interface: `{ backend, setMap(map), resize, render(frame), dispose }`.
 - `babylon-scene.ts` — the only active renderer:
   - engine factory: `new Engine(canvas)` (WebGL2) by default; WebGPU opt-in via `?webgpu=1`

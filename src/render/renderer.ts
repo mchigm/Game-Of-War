@@ -16,6 +16,12 @@ export interface RenderFrame {
   entities: RenderEntity[];
 }
 
+export interface DebugBox {
+  id: number;
+  center: [number, number, number];
+  size: [number, number, number];
+}
+
 export type RendererBackend = 'webgpu' | 'webgl2';
 
 export interface Renderer {
@@ -24,5 +30,7 @@ export interface Renderer {
   setMap(map: MapDef): void;
   resize(width: number, height: number): void;
   render(frame: RenderFrame): void;
+  /** Draw/update wireframe debug boxes (collision boxes); pass [] to clear. */
+  setDebugBoxes(boxes: DebugBox[]): void;
   dispose(): void;
 }

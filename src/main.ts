@@ -22,15 +22,18 @@ import { audio } from "./audio/audio.ts";
 import { ASSET_FILES, AUDIO_ASSETS, MODEL_ASSETS } from "./assets/manifest.ts";
 import { closeIm, initIm, isImOpen, toggleIm, refreshIm, IM_TABS } from "./menu/im.ts";
 import {
+  DEFAULT_DEBUG_SETTINGS,
   DEFAULT_IM_SETTINGS,
   DEFAULT_KEYBINDINGS,
   DEFAULT_MOVEMENT_SETTINGS,
   DEFAULT_VIEW_SETTINGS,
   keyLabel,
+  loadDebugSettings,
   loadImSettings,
   loadKeybindings,
   loadMovementSettings,
   loadViewSettings,
+  saveDebugSettings,
   saveImSettings,
   saveKeybindings,
   saveMovementSettings,
@@ -39,6 +42,8 @@ import {
   SENSITIVITY_MIN,
   type Keybindings,
 } from "./settings.ts";
+import { collisionBoxFor } from "./sim/hitbox.ts";
+import type { DebugBox } from "./render/renderer.ts";
 import { createOp } from "./world/crdt.ts";
 import { importPublicKey, signPayload } from "./storage/identity.ts";
 import { createNetworkMonitor, createReplicationGuard } from "./net/network.ts";
@@ -96,6 +101,8 @@ const viewSettings = loadViewSettings();
 const movementSettings = loadMovementSettings();
 /** Keybindings (rebindable in Settings → Keybinds), read live by the input layer. */
 const keybindings = loadKeybindings();
+/** Debug toggles (e.g. show collision boxes). */
+const debugSettings = loadDebugSettings();
 
 /**
  * Apply movement settings to raw key input: per-key speed factors (keyed on
@@ -691,6 +698,24 @@ function frame(now: number): void {
 
   if (renderer && curr) {
     resize();
+    // Debug: wireframe collision boxes for humanoids (players + enemies).
+    const boxes: DebugBox[] = debugSettings.showCollision
+      ? curr.entities
+          .filter((e) => e.kind === "player" || e.kind === "enemy")
+          .map((e) => {
+            const c = collisionBoxFor({ x: e.x, y: e.y, z: e.z, yaw: e.yaw });
+            return {
+              id: e.id,
+              center: [
+                (c.min[0] + c.max[0]) / 2,
+                (c.min[1] + c.max[1]) / 2,
+                (c.min[2] + c.max[2]) / 2,
+              ],
+              size: [c.max[0] - c.min[0], c.max[1] - c.min[1], c.max[2] - c.min[2]],
+            };
+          })
+      : [];
+    renderer.setDebugBoxes(boxes);
     renderer.render({
       camera: camera.poseFor(playerPos()),
       entities: buildEntities(now),
@@ -1048,6 +1073,13 @@ async function start(): Promise<void> {
         sec.appendChild(p);
       }
 
+      // --- Debug ---
+      const dbgSec = addSection("debug", "Debug");
+      toggle(dbgSec, "Show collision boxes", debugSettings.showCollision, (on) => {
+        debugSettings.showCollision = on;
+        saveDebugSettings(debugSettings);
+      });
+
       // --- Reset ---
       const resetSec = addSection("reset", "Reset");
       const resetBtn = document.createElement("button");
@@ -1061,14 +1093,16 @@ async function start(): Promise<void> {
         movementSettings.invertForwardBack = DEFAULT_MOVEMENT_SETTINGS.invertForwardBack;
         Object.assign(movementSettings.sensitivity, DEFAULT_MOVEMENT_SETTINGS.sensitivity);
         Object.assign(keybindings, DEFAULT_KEYBINDINGS);
+        debugSettings.showCollision = DEFAULT_DEBUG_SETTINGS.showCollision;
         saveViewSettings(viewSettings);
         saveMovementSettings(movementSettings);
         saveKeybindings(keybindings);
         saveImSettings(DEFAULT_IM_SETTINGS);
+        saveDebugSettings(debugSettings);
         refreshIm(); // rebuild the Settings UI (and tabs) with the defaults
       });
       const resetHint = document.createElement("p");
-      resetHint.textContent = "Restores view, movement, keybinds and menu settings.";
+      resetHint.textContent = "Restores view, movement, keybinds, menu and debug settings.";
       resetSec.append(resetBtn, resetHint);
 
       refreshDisplays();
