@@ -160,6 +160,10 @@ function fromNetSnapshot(snap: NetSnapshot): SnapshotMessage {
 worker.addEventListener("message", (event: MessageEvent<WorkerOut>) => {
   const msg = event.data;
   if (msg.type === "snapshot") {
+    // In client mode the local worker is not authoritative: render host
+    // snapshots only (they arrive via session.onSnapshot), never the local
+    // single-player world the worker keeps ticking in the background.
+    if (mode === "client") return;
     applySnapshot(msg);
     if (mode === "host" && session)
       session.broadcastSnapshot(toNetSnapshot(msg));

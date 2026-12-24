@@ -54,6 +54,25 @@ pixel-art/chiptune design sandbox.
    `AUTHORING.md`). Set `MANUAL_STRICT=1` to make it block.
 5. Commit per milestone with a clear message.
 
+## Git workflow (feature branches)
+
+When the repo has a remote (`git remote -v` is non-empty), do not commit directly to
+the base branch. For each feature/artifact update in a conversation:
+
+1. Sync the base branch: `git checkout main && git pull --rebase`.
+2. Create a feature branch: `git checkout -b feat/<lowercase-hyphen-slug>`.
+3. Do the work, then verify: `pnpm typecheck && pnpm test && pnpm build` (and
+   `pnpm assets` when you changed assets).
+4. Debug: fix failures and re-run until everything is green; keep docs in sync (the
+   pre-commit freshness hook warns otherwise).
+5. Commit on the feature branch with a clear message.
+6. Merge back: `git checkout main && git merge --no-ff feat/<slug>`, then
+   `git push origin main`. Pushing to `main` triggers the GitHub Pages deploy
+   (`.github/workflows/deploy.yml`) — treat the merge as shipping.
+7. Resolve merge conflicts if any; never merge a branch whose checks are not green.
+
+If the repo has no remote, just commit on the current branch as usual.
+
 ## Asset-specific rules
 
 - Never clobber hand-drawn pixel art in `assets-src/pyxel/netinfantry.pyxres`: load,
