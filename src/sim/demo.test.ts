@@ -72,4 +72,19 @@ describe('demo map (demonstrates every implemented map feature)', () => {
     expect(kinds.filter((k) => k === 'enemy').length).toBe(4);
     expect(kinds.filter((k) => k === 'item').length).toBe(6);
   });
+
+  it('declares the map camera setting (firstPersonOnly: false — 3rd person stays usable)', () => {
+    const { manifest } = archive();
+    expect(manifest.settings?.camera?.firstPersonOnly).toBe(false);
+  });
+});
+
+describe('sample map (map settings showcase)', () => {
+  const samplePath = join(root, 'public', 'maps', 'sample.gowmap');
+
+  it('locks the camera to first person via the manifest setting', () => {
+    expect(existsSync(samplePath), 'sample.gowmap missing — run `pnpm map:pack sample`').toBe(true);
+    const { manifest } = unpackGowmap(new Uint8Array(readFileSync(samplePath)));
+    expect(manifest.settings?.camera?.firstPersonOnly).toBe(true);
+  });
 });

@@ -16,5 +16,10 @@
     "modelpacks": [],
     "resourcepacks": [],
     "behaviorpacks": []
+  },
+  "settings": {
+    "camera": {
+      "firstPersonOnly": true
+    }
   }
 }

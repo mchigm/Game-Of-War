@@ -32,6 +32,8 @@ export interface GowmapManifest {
   author?: string;
   generation?: Record<string, unknown>;
   packs?: { modelpacks?: string[]; resourcepacks?: string[]; behaviorpacks?: string[] };
+  /** Map settings the engine applies at load time. */
+  settings?: { camera?: { firstPersonOnly?: boolean } };
   extensions?: Record<string, unknown>;
 }
 

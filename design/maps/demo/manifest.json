@@ -23,6 +23,11 @@
     "resourcepacks": [],
     "behaviorpacks": []
   },
+  "settings": {
+    "camera": {
+      "firstPersonOnly": false
+    }
+  },
   "extensions": {
     "features": [
       "tiles",

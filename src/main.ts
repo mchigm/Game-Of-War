@@ -243,7 +243,8 @@ worker.addEventListener("message", (event: MessageEvent<WorkerOut>) => {
 
 const input = bindInput({
   onToggle() {
-    camera.toggleMode();
+    // Maps may lock the camera to first person (manifest settings.camera.firstPersonOnly).
+    if (!mapFirstPersonOnly) camera.toggleMode();
   },
   getKeymap: () => keybindings,
 });
@@ -307,7 +308,7 @@ function updateHud(): void {
   else if (mode === "client")
     suffix = selfPlayerId >= 0 ? ` | player ${selfPlayerId}` : " | spectator";
   hud.textContent =
-    `NetInfantry — ${renderer.backend} | camera ${camera.mode}${suffix} | map ${worldMap.name} | ` +
+    `NetInfantry — ${renderer.backend} | camera ${camera.mode}${mapFirstPersonOnly ? " (map-locked)" : ""}${suffix} | map ${worldMap.name} | ` +
     `score ${curr?.score ?? 0} | ` +
     `${keyLabel(keybindings.forward)}${keyLabel(keybindings.back)}${keyLabel(keybindings.left)}${keyLabel(keybindings.right)} move · ` +
     `${keyLabel(keybindings.lookLeft)}${keyLabel(keybindings.lookRight)}${keyLabel(keybindings.lookUp)}${keyLabel(keybindings.lookDown)} look · ` +
@@ -425,6 +426,9 @@ function postInit(playerCount?: number, enemyCount?: number, itemCount?: number)
   });
 }
 
+/** Map camera setting (from the .gowmap manifest): locks 3rd person out when true. */
+let mapFirstPersonOnly = false;
+
 async function loadMap(): Promise<MapDef> {
   const id = new URLSearchParams(window.location.search).get("map");
   if (id) {
@@ -432,13 +436,16 @@ async function loadMap(): Promise<MapDef> {
       const res = await fetch(`${import.meta.env.BASE_URL}maps/${id}.gowmap`);
       if (res.ok) {
         const bytes = new Uint8Array(await res.arrayBuffer());
-        return unpackGowmap(bytes).map;
+        const archive = unpackGowmap(bytes);
+        mapFirstPersonOnly = archive.manifest.settings?.camera?.firstPersonOnly === true;
+        return archive.map;
       }
       console.warn(`map "${id}" not found — using flat arena`);
     } catch (err) {
       console.warn(`failed to load map "${id}":`, err);
     }
   }
+  mapFirstPersonOnly = false;
   return flatMap();
 }
 
@@ -732,6 +739,10 @@ async function start(): Promise<void> {
   worldMap = await loadMap();
   renderer.setMap(worldMap);
   minimap = new Minimap(minimapCanvas, worldMap);
+
+  // Map camera settings: first-person-only maps start in first person and
+  // ignore the V camera toggle (see the sample map for an enabled example).
+  if (mapFirstPersonOnly) camera.mode = "first";
 
   await storage.init();
   await storage.appendPrivate("p:session", {

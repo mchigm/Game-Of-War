@@ -116,9 +116,13 @@ A map is authored as a folder under `design/maps/<id>/` with three files, then p
 
 | File | Purpose |
 |---|---|
-| `manifest.json` | `{ format: "gowmap", version: 1, id, name, generation: {…, slices}, packs: {…} }` |
+| `manifest.json` | `{ format: "gowmap", version: 1, id, name, generation: {…, slices}, packs: {…}, settings: { camera: { firstPersonOnly } } }` |
 | `map.json` | the map grid — `{ id, name, width, height, cellSize, seed, tiles: "<hex chars>", spawns }` |
 | `generation.txt` | (optional) human-readable generation settings |
+
+- **Map settings** (`manifest.settings.camera.firstPersonOnly`): when `true` the map
+  starts in first person and the `V` camera toggle is ignored (the HUD shows
+  "map-locked"). The sample map enables it; the demo map declares it `false`.
 
 - `tiles` is a compact hex string, row-major, one char per cell; tile ids `0` floor,
   `1` wall, `2` cover, `3` water (0–f reserved for future tile kinds).
