@@ -15,6 +15,13 @@
 export interface ImTab {
   id: string;
   label: string;
+  /**
+   * Builds the tab's content panel when the tab is opened. Called lazily on
+   * each activation with a fresh panel. Undefined → the pane shows a
+   * "no content yet" placeholder. Mods supply their own render when adding
+   * tabs; built-in tabs are wired from `main.ts`.
+   */
+  render?: (panel: HTMLElement) => void;
 }
 
 export interface ImContext {
@@ -118,6 +125,19 @@ const ctx: ImContext = {
   close: closeIm,
 };
 
+function renderContent(): void {
+  const panel = document.getElementById('im-content');
+  if (!panel) return;
+  panel.textContent = '';
+  if (activeTab.render) {
+    activeTab.render(panel);
+  } else {
+    const p = document.createElement('p');
+    p.textContent = `No content yet — ${activeTab.label} is reserved for future development.`;
+    panel.appendChild(p);
+  }
+}
+
 function renderTabs(): void {
   const bar = document.getElementById('im-tabs');
   if (!bar) return;
@@ -130,6 +150,7 @@ function renderTabs(): void {
     btn.addEventListener('click', () => {
       activeTab = tab;
       renderTabs();
+      renderContent();
       setStatus(`tab ${tab.label}.`);
     });
     bar.appendChild(btn);
@@ -158,6 +179,7 @@ function renderFunctions(): void {
 
 function refresh(): void {
   renderTabs();
+  renderContent();
   renderFunctions();
 }
 

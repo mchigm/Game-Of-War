@@ -26,6 +26,13 @@
       #im-functions button { font: 13px system-ui, sans-serif; text-align: left; padding: 6px 10px; border: 1px solid transparent; border-radius: 4px; background: #232a33; color: #dfe6ee; cursor: pointer; }
       #im-functions button:hover { background: #2d3748; border-color: #4a5568; }
       #im-status { margin-top: 8px; color: #7fd4a8; font: 11px/1.5 ui-monospace, monospace; }
+      #im-content { border-top: 1px solid #4a5568; padding-top: 8px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 6px; }
+      #im-content p { margin: 0; color: #9fb0c0; font: 12px/1.5 system-ui, sans-serif; }
+      #im-content button { font: 13px system-ui, sans-serif; text-align: left; padding: 6px 10px; border: 1px solid #4a5568; border-radius: 4px; background: #2d3748; color: #dfe6ee; cursor: pointer; }
+      #im-content button:hover { border-color: #7fd4a8; }
+      #quit { position: fixed; inset: 0; background: rgba(10, 12, 16, 0.92); z-index: 20; display: flex; align-items: center; justify-content: center; }
+      #quit-box { color: #dfe6ee; font: 22px/1.6 system-ui, sans-serif; text-align: center; }
+      #quit-box small { color: #9fb0c0; font-size: 14px; }
       @media (max-width: 640px) {
         #hud { font-size: 14px; left: max(8px, env(safe-area-inset-left)); top: max(8px, env(safe-area-inset-top)); }
         #storage { font-size: 13px; left: max(8px, env(safe-area-inset-left)); top: 44px; }
@@ -39,11 +46,9 @@
     <div id="storage"></div>
     <div id="diag" style="display: none"></div>
     <div id="controls">
-      <button id="host" type="button">Host</button>
-      <button id="join" type="button">Join</button>
-      <button id="music" type="button" title="Play your own music file as BGM (MP3/WAV/OGG)">Music</button>
       <button id="export" type="button">Export save</button>
       <button id="import" type="button">Import save</button>
+      <button id="exit" type="button">Exit</button>
       <input id="import-file" type="file" accept="application/json,.json" hidden />
       <input id="music-file" type="file" accept=".mp3,.wav,.ogg,.m4a,audio/*" hidden />
     </div>
@@ -51,8 +56,12 @@
     <canvas id="minimap" width="160" height="160"></canvas>
     <div id="im" hidden>
       <div id="im-tabs" role="tablist"></div>
+      <div id="im-content"></div>
       <div id="im-functions"></div>
       <div id="im-status"></div>
+    </div>
+    <div id="quit" hidden>
+      <div id="quit-box">Game closed.<br /><small>Reload the page to play again.</small></div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

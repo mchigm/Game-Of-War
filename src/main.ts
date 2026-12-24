@@ -18,7 +18,7 @@ import { createPeerBindings, type PeerBindings } from "./net/bindings.ts";
 import { WorldGossip } from "./world/gossip.ts";
 import { audio } from "./audio/audio.ts";
 import { ASSET_FILES, AUDIO_ASSETS, MODEL_ASSETS } from "./assets/manifest.ts";
-import { closeIm, initIm, isImOpen, toggleIm } from "./menu/im.ts";
+import { closeIm, initIm, isImOpen, toggleIm, IM_TABS } from "./menu/im.ts";
 import { createOp } from "./world/crdt.ts";
 import { importPublicKey, signPayload } from "./storage/identity.ts";
 import { createNetworkMonitor, createReplicationGuard } from "./net/network.ts";
@@ -27,12 +27,10 @@ import type { WorldState } from "./sim/world.ts";
 const stageEl = document.querySelector<HTMLCanvasElement>("#stage");
 const hudEl = document.querySelector<HTMLDivElement>("#hud");
 const storageEl = document.querySelector<HTMLDivElement>("#storage");
-const hostBtn = document.querySelector<HTMLButtonElement>("#host");
-const joinBtn = document.querySelector<HTMLButtonElement>("#join");
 const exportBtn = document.querySelector<HTMLButtonElement>("#export");
 const importBtn = document.querySelector<HTMLButtonElement>("#import");
 const importFile = document.querySelector<HTMLInputElement>("#import-file");
-const musicBtn = document.querySelector<HTMLButtonElement>("#music");
+const exitBtn = document.querySelector<HTMLButtonElement>("#exit");
 const musicFile = document.querySelector<HTMLInputElement>("#music-file");
 const diagEl = document.querySelector<HTMLDivElement>("#diag");
 const minimapEl = document.querySelector<HTMLCanvasElement>("#minimap");
@@ -40,12 +38,10 @@ if (
   !stageEl ||
   !hudEl ||
   !storageEl ||
-  !hostBtn ||
-  !joinBtn ||
   !exportBtn ||
   !importBtn ||
   !importFile ||
-  !musicBtn ||
+  !exitBtn ||
   !musicFile ||
   !diagEl ||
   !minimapEl
@@ -55,12 +51,10 @@ if (
 const stage: HTMLCanvasElement = stageEl;
 const hud: HTMLDivElement = hudEl;
 const storageStatus: HTMLDivElement = storageEl;
-const hostButton: HTMLButtonElement = hostBtn;
-const joinButton: HTMLButtonElement = joinBtn;
 const exportButton: HTMLButtonElement = exportBtn;
 const importButton: HTMLButtonElement = importBtn;
 const importInput: HTMLInputElement = importFile;
-const musicButton: HTMLButtonElement = musicBtn;
+const exitButton: HTMLButtonElement = exitBtn;
 const musicInput: HTMLInputElement = musicFile;
 const diagBox: HTMLDivElement = diagEl;
 const minimapCanvas: HTMLCanvasElement = minimapEl;
@@ -207,6 +201,23 @@ function setPaused(value: boolean): void {
   if (paused === value) return;
   paused = value;
   worker.postMessage({ type: value ? "pause" : "resume" });
+}
+
+/** Quit the game: stop the loop, worker, session and audio; show the quit screen. */
+let quit = false;
+/** Host/Join buttons rendered inside the Settings tab (null until opened). */
+let settingsHostButton: HTMLButtonElement | null = null;
+let settingsJoinButton: HTMLButtonElement | null = null;
+function exitGame(): void {
+  if (quit) return;
+  quit = true;
+  closeIm();
+  input.dispose();
+  void session?.leave();
+  worker.terminate();
+  audio.stopMusic();
+  const overlay = document.querySelector<HTMLDivElement>("#quit");
+  if (overlay) overlay.hidden = false;
 }
 
 function selfId(): number {
@@ -548,8 +559,8 @@ async function startHost(): Promise<void> {
   wireSession();
   initHostWorker();
   setupPeerSync();
-  hostButton.disabled = true;
-  joinButton.disabled = true;
+  if (settingsHostButton) settingsHostButton.disabled = true;
+  if (settingsJoinButton) settingsJoinButton.disabled = true;
 }
 
 async function startClientWithCode(code: string): Promise<void> {
@@ -572,8 +583,8 @@ async function startClientWithCode(code: string): Promise<void> {
   if (joined.isHost) void becomeHost();
   wireSession();
   setupPeerSync();
-  hostButton.disabled = true;
-  joinButton.disabled = true;
+  if (settingsHostButton) settingsHostButton.disabled = true;
+  if (settingsJoinButton) settingsJoinButton.disabled = true;
 }
 
 async function startClient(): Promise<void> {
@@ -584,6 +595,7 @@ async function startClient(): Promise<void> {
 
 let lastSent = 0;
 function frame(now: number): void {
+  if (quit) return;
   const dt = lastFrameAt > 0 ? now - lastFrameAt : 16.7;
   lastFrameAt = now;
   frameEma = frameEma * 0.9 + Math.min(dt, 200) * 0.1;
@@ -691,8 +703,44 @@ async function start(): Promise<void> {
   });
   setInterval(updateDiag, 1000);
 
-  hostButton.addEventListener("click", () => void startHost());
-  joinButton.addEventListener("click", () => void startClient());
+  // Settings tab: multiplayer + custom music controls (moved from the top bar).
+  const settingsTab = IM_TABS.find((t) => t.id === "settings");
+  if (settingsTab) {
+    settingsTab.render = (panel) => {
+      const hostBtn = document.createElement("button");
+      hostBtn.type = "button";
+      hostBtn.textContent = "Host";
+      hostBtn.disabled = session !== null;
+      hostBtn.addEventListener("click", () => {
+        closeIm();
+        void startHost();
+      });
+
+      const joinBtn = document.createElement("button");
+      joinBtn.type = "button";
+      joinBtn.textContent = "Join";
+      joinBtn.disabled = session !== null;
+      joinBtn.addEventListener("click", () => {
+        closeIm();
+        void startClient();
+      });
+
+      settingsHostButton = hostBtn;
+      settingsJoinButton = joinBtn;
+
+      const musicBtn = document.createElement("button");
+      musicBtn.type = "button";
+      musicBtn.textContent = "Music…";
+      musicBtn.addEventListener("click", () => musicInput.click());
+
+      const hint = document.createElement("p");
+      hint.textContent = "Multiplayer + audio controls. More settings to come.";
+
+      panel.append(hostBtn, joinBtn, musicBtn, hint);
+    };
+  }
+
+  exitButton.addEventListener("click", exitGame);
   exportButton.addEventListener("click", () => {
     void storage.exportPrivate().then((json) => {
       if (json) {
@@ -717,7 +765,6 @@ async function start(): Promise<void> {
 
   // Custom music: pick a local MP3/WAV/OGG (or drop it anywhere) to play as
   // looped BGM. Files are decoded locally and never uploaded.
-  musicButton.addEventListener("click", () => musicInput.click());
   musicInput.addEventListener("change", () => {
     const file = musicInput.files?.[0];
     if (file) void playCustomTrack(file);
