@@ -105,7 +105,8 @@ worker (sim.worker.ts)
   space — the sim convention: screen-right = −X at yaw 0). Rates are rad/s
   (`VIEW_YAW_RATE` / `VIEW_PITCH_RATE` in `main.ts`); lean eases back to upright.
 - No mouse/pointer-lock: the mouse controls only the page UI.
-- Keys: WASD move, Shift sprint, `V` camera, `I` menu, `Esc` close menu, `F1` diagnostics, `M` mute.
+- Keys: WASD move (A strafes left, D strafes right — corrected base; the Settings
+  invert toggles flip either axis), Shift sprint, `V` camera, `I` menu, `Esc` close menu, `F1` diagnostics, `M` mute.
 - **View & control settings** (`src/settings.ts`): invert options for view axes
   (left/right, up/down) and movement axes (strafe A/D, forward/back W/S), plus
   five-slider banks for each — view sensitivity in rad/s (base yaw 2.4 / pitch

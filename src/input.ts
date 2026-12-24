@@ -41,7 +41,8 @@ export function bindInput(opts: { onToggle(): void }): {
   window.addEventListener('blur', onBlur);
 
   function move(): MoveState {
-    const x = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+    // A = strafe LEFT (+1 → the sim moves −X, which is screen-left), D = RIGHT.
+    const x = (keys.has('KeyA') ? 1 : 0) - (keys.has('KeyD') ? 1 : 0);
     const z = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
 
     return {
