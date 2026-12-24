@@ -10,11 +10,20 @@ import {
   fallVelocity,
   fahrenheitToCelsius,
   force,
+  gPerCm3ToKgPerM3,
+  hydrostaticPressureGradient,
   kelvinToCelsius,
+  kgPerCm3ToKgPerM3,
+  kgPerM3ToGPerCm3,
   kgToGrams,
   kineticEnergy,
   massFromDensityAndVolume,
+  massToMoles,
   metersToCm,
+  metersToMm,
+  mmToMeters,
+  molesToMass,
+  molesToParticles,
   momentum,
   msToSeconds,
   power,
@@ -22,7 +31,9 @@ import {
   secondsToMs,
   secondsToTicks,
   STANDARD_GRAVITY,
+  thermalEnergyPerParticle,
   ticksToSeconds,
+  toScientific,
   velocity,
   volumeFromMassAndDensity,
   weight,
@@ -54,6 +65,22 @@ describe('physics units', () => {
     expect(rho).toBe(4);
     expect(massFromDensityAndVolume(rho, 0.5)).toBeCloseTo(2, 9);
     expect(volumeFromMassAndDensity(2, rho)).toBeCloseTo(0.5, 9);
+  });
+
+  it('expanded units: mm, mol, density bases, thermal energy, sci notation', () => {
+    expect(metersToMm(0.001)).toBe(1);
+    expect(mmToMeters(1000)).toBe(1);
+    expect(molesToParticles(1)).toBeCloseTo(6.02214076e23, 8);
+    expect(massToMoles(18, 18)).toBeCloseTo(1, 9); // water
+    expect(molesToMass(2, 18)).toBe(36);
+    expect(thermalEnergyPerParticle(300)).toBeCloseTo(1.5 * 1.380649e-23 * 300, 24);
+    expect(gPerCm3ToKgPerM3(1)).toBe(1000);
+    expect(kgPerM3ToGPerCm3(1000)).toBe(1);
+    expect(kgPerCm3ToKgPerM3(0.001)).toBe(1000);
+    expect(hydrostaticPressureGradient(1000)).toBeCloseTo(9810, 6); // water, Pa/m
+    expect(toScientific(1e-7)).toBe('1e-7');
+    expect(toScientific(1e9)).toBe('1e+9');
+    expect(toScientific(1234.5)).toBe('1234.5');
   });
 });
 

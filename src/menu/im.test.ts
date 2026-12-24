@@ -26,7 +26,7 @@ describe('integrated menu registry (mod contract)', () => {
     for (const label of [
       'Select/Deselect ALL',
       'Exit',
-      'Text',
+      'Calculator',
       'Console',
       'Select',
       'Expand',

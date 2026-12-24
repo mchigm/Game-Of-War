@@ -47,6 +47,7 @@ import {
 } from "./settings.ts";
 import { collisionBoxFor } from "./sim/hitbox.ts";
 import type { DebugBox } from "./render/renderer.ts";
+import { initCalc } from "./calc/ui.ts";
 import { createOp } from "./world/crdt.ts";
 import { importPublicKey, signPayload } from "./storage/identity.ts";
 import { createNetworkMonitor, createReplicationGuard } from "./net/network.ts";
@@ -792,8 +793,13 @@ async function start(): Promise<void> {
   // Integrated menu: I opens the pane (the game keeps running — you can walk
   // while the menu is open; ←/→ arrows switch tabs). Esc/I close it.
   initIm();
+  // Scientific calculator (IM → Calculator function).
+  initCalc();
 
   window.addEventListener("keydown", (e) => {
+    // Don't react to keystrokes aimed at text fields (calculator input, etc.).
+    const target = e.target as HTMLElement | null;
+    if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT")) return;
     if (e.code === "KeyI") {
       toggleIm(); // I: integrated menu (pauses the game)
     } else if (e.code === "Escape") {

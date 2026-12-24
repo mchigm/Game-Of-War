@@ -13,6 +13,7 @@
  */
 
 import { loadImSettings } from "../settings.ts";
+import { openCalc } from "../calc/ui.ts";
 
 export interface ImTab {
   id: string;
@@ -67,7 +68,7 @@ export const IM_FUNCTIONS: readonly ImFunction[] = [
     },
   },
   { id: 'exit', label: 'Exit', handlers: { '*': (_tab, ctx) => ctx.close() } },
-  { id: 'text', label: 'Text', handlers: reserved('Text (chat + cheats)') },
+  { id: 'calc', label: 'Calculator', handlers: { '*': () => openCalc() } },
   { id: 'console', label: 'Console', handlers: reserved('Console') },
   { id: 'select', label: 'Select', handlers: reserved('Select (drag-rectangle selection)') },
   { id: 'expand', label: 'Expand', handlers: reserved('Expand (contextual menu)') },

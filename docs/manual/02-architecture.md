@@ -136,15 +136,30 @@ worker (sim.worker.ts)
 - Keys: WASD move (A strafes left, D strafes right — corrected base; the Settings
   invert toggles flip either axis), Shift sprint, `V` camera, `I` menu, `Esc` close menu, `F1` diagnostics, `M` mute.
 
-## Physics toolkit (`src/core/physics.ts`)
-
-- Pure SI-unit conversion + computation module (no DOM/timers): **time**
-  (ms/s/tick conversions at a given Hz), **length** (m/cm/km), **mass**
-  (kg/g), **temperature** (°C/K/°F), **density** (mass/volume relations).
-- Mechanics formulas: velocity/displacement under acceleration, kinetic energy,
+- **Physics toolkit** (`src/core/physics.ts`): pure SI-unit conversion + computation
+  module (no DOM/timers): **time** (ms/s/tick conversions at a given Hz), **length**
+  (mm/cm/m/km), **mass** (g/kg + **mol** with Avogadro and molar-mass relations),
+  **temperature** (°C/K/°F + thermal energy via Boltzmann, in joules = kg·m²·s⁻²),
+  **density** (kg/m³, g/cm³, kg/cm³ relations + hydrostatic gradient ρ·g in Pa/m).
+  Mechanics formulas: velocity/displacement under acceleration, kinetic energy,
   momentum, force (F=ma), pressure, work, power, weight, free-fall time/impact
-  speed, and buoyant force — with standard gravity 9.81 m/s². Used by future
-  gameplay systems (ballistics, damage, effects); fully unit-tested.
+  speed, and buoyant force — with standard gravity 9.81 m/s². Scientific notation
+  formatting supports **1e-7 … 1e+9** (`toScientific`). Fully unit-tested.
+
+## Calculator (`src/calc`)
+
+- Opened from the integrated menu (**Calculator** function — replaced the Text
+  slot). A modal scientific calculator with a **3-line display** (mode, expression
+  input, live result), **arrow-key cursor control**, number-key typing, and
+  **graphical buttons**.
+- Modes: **Standard, Complex, Graphical, Logical, Statistic,
+  Algebra | Linear Algebra | Calculus** — Graphical and Algebra are reserved
+  (issue #12); the others evaluate. **Wolfram and LaTeX input** are preprocessed
+  (`Sin[x]`, `\frac{a}{b}`, `\sqrt{x}`, `\cdot`, `\pi`, …) and calculated.
+- Evaluator (`src/calc/eval.ts`, pure): arithmetic, scientific notation,
+  complex numbers (`i`), lists + statistics (mean/median/mode/variance/stddev),
+  logic and bitwise ops, constants and common functions; PC **copy/paste** works
+  natively (the expression is a real input) plus dedicated copy/paste buttons.
 - **View & control settings** (`src/settings.ts`): invert options for view axes
   (left/right, up/down) and movement axes (strafe A/D, forward/back W/S), plus
   five-slider banks for each — view sensitivity in rad/s (base yaw 2.4 / pitch
