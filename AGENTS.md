@@ -1,0 +1,83 @@
+# AGENTS.md
+
+Browser-only, peer-to-peer real-time infantry game. TypeScript + Vite, pnpm. P0–P5 implemented: single-player slice, storage, Trystero networking, replication, global world, binding layer, and P5 polish/degrade paths. Remaining: live WebRTC two-browser validation on a relay-reachable network.
+
+## Commands
+
+Use pnpm (lockfile is `pnpm-lock.yaml`; `packageManager` pins pnpm). Toolchain: TypeScript 7.1.2, Vite 8.4.5, Vitest 5.1.2, no framework.
+
+- `pnpm dev` — Vite dev server.
+- `pnpm typecheck` — `tsc --noEmit`.
+- `pnpm test` — `vitest run`, all `src/**/*.test.ts`.
+- `pnpm vitest run src/sim/tick.test.ts` — run one test file.
+- `pnpm build` — `pnpm typecheck && vite build`. It does **not** run tests; run `pnpm test` separately.
+
+No linter/formatter, CI, or backend config exists. Do not add tooling that implies a server.
+
+## Architecture constraints (already decided — do not "solve" these with a backend)
+
+- **Zero cost for the developer/distributor.** No app server, database, accounts service, or paid relay. Static PWA on Cloudflare Pages; player identity is a WebCrypto keypair in IndexedDB; signaling via public relays (Trystero over Nostr is the intended default); STUN free; TURN only as a last-resort fallback within free quotas. Any proposal that needs an always-on server of ours is wrong for this repo.
+- **All compute and storage stay on player devices.** Simulation in Web Workers; WebGPU rendering with WebGL2 fallback. Nothing server-authoritative.
+- **Modes**: single-player needs no network; 5v5 is a WebRTC DataChannel host-authoritative star (host elected by device/RTT, with host migration on disconnect); global/server mode is a P2P gossip overlay with signed CRDT ops and volunteer anchor tabs — there is no canonical server.
+- **Cheating is out of scope for now.** Do not add anti-cheat or server validation. Keep signatures and hash chains for integrity/restore only.
+- **Save layers**: local-first IndexedDB + OPFS. Private resource stays local (encrypted backups may sit on friends' devices); friend history is a signed, append-only, hash-chained log synced by anti-entropy when both peers are online; global resource is signed CRDT ops merged deterministically. Call `navigator.storage.persist()`; storage may be evicted.
+- **Runtime reality**: target PC and mobile browsers only (consoles have no general browser). On iOS, backgrounding suspends WebRTC — disconnect, reconnect, and host migration are normal paths, not error cases. Some NAT/CGNAT peers cannot connect without TURN; degrade to spectator/local snapshot rather than failing.
+
+## Code conventions
+
+- `src/sim/` is pure simulation: no DOM, no timers, no implicit `Date.now()`. Advance only through `TickClock` (`src/sim/tick.ts`, 30 Hz) so behavior is independent of render rate and testable in Vitest's `node` environment.
+- Tests live next to code as `*.test.ts`. Vitest runs in the `node` environment by default and jsdom is not installed — keep sim tests DOM-free, or add a DOM environment deliberately if a test truly needs one.
+- TypeScript is strict with `verbatimModuleSyntax` (use `import type`), `noUncheckedIndexedAccess`, and `noUnusedLocals/Parameters`. Relative imports include the `.ts` extension (`allowImportingTsExtensions`).
+- Module boundaries: `src/core` (RNG, math, shared types), `src/sim` (pure deterministic rules/tick, multi-player capable, worker-transportable), `src/workers` (worker shells), `src/render` (renderer interface + WebGPU/WebGL2 backends + camera), `src/input` (keyboard/mouse, camera toggle), `src/storage` (identity, IndexedDB/OPFS, signed hash-chained logs, save export/import), `src/net` (Trystero session, host election, wire messages).
+- Storage byte types use `Bytes = Uint8Array<ArrayBuffer>` from `src/storage/hash.ts` (WebCrypto's `BufferSource` rejects `Uint8Array<ArrayBufferLike>` under the strict typed-array generics).
+- Identity private key is non-extractable ECDSA P-256; save exports are self-verifying (carry the public JWK) and reject tampered logs.
+- The main thread never mutates sim state; it reads the worker's snapshots and interpolates between the last two for rendering. All state changes happen in the sim worker via the message protocol in `src/sim/protocol.ts`.
+- `navigator.gpu` / WebGPU types come from the DOM lib; no `@webgpu/types` needed.
+
+## Locked decisions (2026-12-23)
+
+- 3D, thin custom renderer: WebGPU backend + WebGL2 fallback, no engine dependency.
+- P0 (single-player slice) is built before any networking.
+- Global world must persist with zero player tabs open: volunteer anchors (always-on peer running the same code headless; 2+ for redundancy) plus an optional free-tier Cloudflare Durable Object snapshot seed as a dumb blob store (no game logic, swappable adapter).
+- Desktop-first: Chromium is the primary target; mobile is playable but not a performance target (WebGL2 = reduced quality).
+
+## P2 networking (implemented — known limitations)
+
+- Trystero (`joinRoom({ appId, password: code }, roomId)`) over public Nostr relays; `src/net/session.ts` wraps it. Wire actions: `input` (client→host), `snapshot` (host→all), `assign` (host→peer). Host election = lexicographically smallest peer id (`src/net/election.ts`).
+- Host runs the 10-player authoritative world in the existing sim worker; clients send inputs and render host snapshots. Spectator = `assign` with `playerId = -1`.
+- **Host migration is MVP-only**: on host change the new host re-inits a fresh world and reassigns slots (no authoritative-state handoff yet). The live two-browser test (Debug P2) is still pending.
+
+## P3 replication (implemented — transport-agnostic)
+
+- `src/storage/sync.ts` (anti-entropy: head exchange, send missing tail, deterministic fork resolution), `src/storage/backup.ts` (AES-256-GCM encrypted backups), `src/storage/retention.ts` (Wi-Fi/charging gate + retention window).
+- `src/net/transport.ts` (`ReplicationTransport` + `MemoryTransport`) and `src/net/replication.ts` (`ReplicationEngine`: reconcile logs, verify chains, pin/restore encrypted backups). The engine is transport-agnostic; P2's WebRTC still needs a `ReplicationTransport` adapter to actually connect peers over the internet.
+- Fork reconciliation is deterministic (longer chain wins; else lexicographically smaller head). Retention trimming a hash chain breaks `verifyChain` continuity — apply to whole superseded logs or via a signed checkpoint (deferred).
+
+## P4 global world (implemented — core, transport-agnostic)
+
+- `src/world/crdt.ts`: signed CRDT ops (LWW register, G-counter, observe-remove set) with deterministic `applyOps` (dedup by op id, sort by lamport/owner/seq) — converges regardless of arrival order. `createOp`/`verifyOp` sign/verify with the identity key.
+- `src/world/sector.ts`: sector sharding (`sectorIdFor`, `sectorsNear`) for nearby-shard sync.
+- `src/world/gossip.ts`: `WorldGossip` (per-sector op store + owner-seq vectors) + `diffSummaries` (decides what to pull/push) + `GossipPeer` (announce/pull/apply with verification) + world serialization (`worldToBytes`/`worldFromBytes`). Ops are verified by the caller via `crdt.verifyOp`.
+- `src/world/anchor.ts`: `SnapshotSeed` interface + `MemorySnapshotSeed` + `Anchor` (holds a world, periodically snapshots to the seed, `restoreFromSeed` on startup). 2+ anchors = redundancy; the real seed is the free-tier Cloudflare Worker in `infra/seed-worker.ts` (separate deployable, not in the app tsconfig).
+
+## Binding layer (all phases wired)
+
+- `src/net/session.ts` exposes `replicationTransport()` / `gossipTransport()` adapters over Trystero actions (`repl`, `gossip`) and a `hello` action exchanging `{ fingerprint, publicJwk }` so peers can verify each other's ops/logs.
+- `src/net/bindings.ts` `createPeerBindings` glues P3 `ReplicationEngine` + P4 `GossipPeer` over those transports; log verification is logId-aware (`ReplicationEngine.verifyLog`, logId = owner fingerprint) and CRDT ops are verified against `op.owner` via `resolveKey` (fed by hello messages). `SnapshotSeed` is the swappable seed interface.
+- `StorageService` gained `backupKey` (AES-GCM, persisted), `privateSaveBytes()`, and `friendLogs()` (a `LogStore` over the `fh:` prefix in IndexedDB).
+- `main.ts` in host/client mode: hello broadcast on join, announce (log heads + world summary + encrypted private-save pin) on peer join and every 10 s; the host records a signed `inc` CRDT op for global pickups on score increase.
+- URL shortcuts: `#host` creates a room; `#join=CODE` joins one (also via `hashchange`). Two peers that have not met yet each self-elect as host — this resolves when signaling connects them (smallest peer id wins).
+- Trystero types require JSON-serializable payloads; message types with `unknown` fields need `makeAction<...>(name as never)` casts (see `session.ts`).
+
+## Pyxel design sandbox
+
+- `pyxel-prototype/` is a Python/Pyxel **design sandbox** (conda env `netinfantry-pyxel`), not part of the TS build. Run it with `conda run -n netinfantry-pyxel python pyxel-prototype/main.py` (window, Q/ESC quits) or `... --smoke` (headless self-test). Design findings port into `src/sim` / `src/render`; the shipped game remains the browser TS build.
+
+## P5 polish + degrade paths
+
+- **Replication gating**: `src/net/network.ts` reads the Network/Battery APIs (no telemetry — never sent anywhere) and gates replication via `shouldReplicate`; wired into `createPeerBindings` as `guard`.
+- **Bandwidth cap**: `ReplicationEngine` takes `maxEntriesPerSync`; capped sends converge across rounds (the `request` message carries the requester's `head`, so the responder sends only the missing tail — or the full log on a fork). Test: `replication.test.ts` "converges under a per-sync bandwidth cap".
+- **STUN/TURN**: `src/net/config.ts` — free `stun:stun.cloudflare.com` always on via `rtcConfig`; `turnServers` stays empty unless a free-quota TURN deployment is configured. CGNAT peers that can't hole-punch stay offline/local at zero cost.
+- **Auto quality**: frame-time EMA in `main.ts` scales render resolution (`qualityScale` 1 → 0.5) when slow and recovers when fast.
+- **Diagnostics**: press `I` for a local overlay (backend, GPU adapter, fps, quality, mode, peers, identity, "no telemetry").
+- **Mobile**: `index.html` media query — larger touch buttons, safe-area insets, `touch-action: none` on the canvas.

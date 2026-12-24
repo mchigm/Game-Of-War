@@ -1,0 +1,197 @@
+import { mulberry32 } from '../core/rng.ts';
+import type { EntityKind, EntitySnapshot } from './types.ts';
+import type { InputState } from './protocol.ts';
+
+const TICK_SECONDS = 1 / 30;
+const BOUNDS = 24;
+const PLAYER_SPEED = 6;
+const SPRINT_SPEED = 9;
+const ENEMY_SPEED = 3;
+const PICKUP_RADIUS = 1.6;
+const DEFAULT_ENEMY_COUNT = 4;
+const DEFAULT_ITEM_COUNT = 6;
+
+interface Entity {
+  id: number;
+  kind: EntityKind;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  hp: number;
+  alive: boolean;
+}
+
+interface EnemyAi {
+  dirX: number;
+  dirZ: number;
+  timer: number;
+}
+
+export interface WorldConfig {
+  seed: number;
+  /** Number of player-controlled entities (ids 0..playerCount-1). Defaults to 1. */
+  playerCount?: number;
+  enemyCount?: number;
+  itemCount?: number;
+}
+
+/**
+ * Pure, deterministic simulation. No DOM, no timers: advance exactly one fixed
+ * tick per `step()` call so it runs identically on the main thread, in a
+ * worker, and under test. Supports multiple players for 5v5.
+ */
+export class World {
+  readonly seed: number;
+  private readonly rand: () => number;
+  private readonly entities = new Map<number, Entity>();
+  private readonly enemyAi = new Map<number, EnemyAi>();
+  private readonly scores = new Map<number, number>();
+  private nextId = 1;
+  private tick = 0;
+
+  constructor(config: WorldConfig) {
+    this.seed = config.seed;
+    this.rand = mulberry32(config.seed);
+
+    const playerCount = config.playerCount ?? 1;
+    for (let i = 0; i < playerCount; i++) {
+      this.spawnPlayer(i, playerCount);
+    }
+
+    const enemyCount = config.enemyCount ?? DEFAULT_ENEMY_COUNT;
+    for (let i = 0; i < enemyCount; i++) {
+      const [x, z] = this.randomSpawn();
+      this.spawn('enemy', x, z);
+    }
+
+    const itemCount = config.itemCount ?? DEFAULT_ITEM_COUNT;
+    for (let i = 0; i < itemCount; i++) {
+      const [x, z] = this.randomSpawn();
+      this.spawn('item', x, z);
+    }
+  }
+
+  get currentTick(): number {
+    return this.tick;
+  }
+
+  /** Total pickups across all players. */
+  get scoreValue(): number {
+    let sum = 0;
+    for (const v of this.scores.values()) sum += v;
+    return sum;
+  }
+
+  /** Per-player score, indexed by player id. */
+  getScores(): number[] {
+    const out: number[] = [];
+    for (const [id, score] of this.scores) out[id] = score;
+    return out;
+  }
+
+  /** @internal exposed for tests. */
+  spawnItem(x: number, z: number): void {
+    this.spawn('item', x, z);
+  }
+
+  step(inputs: ReadonlyMap<number, InputState>): void {
+    this.tick++;
+    const dt = TICK_SECONDS;
+
+    for (const [playerId, input] of inputs) {
+      const player = this.entities.get(playerId);
+      if (player && player.kind === 'player') this.movePlayer(player, input, dt);
+    }
+
+    for (const ai of this.enemyAi.values()) this.wander(ai, dt);
+    this.resolvePickups();
+  }
+
+  snapshot(): EntitySnapshot[] {
+    const out: EntitySnapshot[] = [];
+    for (const e of this.entities.values()) {
+      out.push({ id: e.id, kind: e.kind, x: e.x, y: e.y, z: e.z, yaw: e.yaw, hp: e.hp, alive: e.alive });
+    }
+    return out;
+  }
+
+  private movePlayer(player: Entity, input: InputState, dt: number): void {
+    const speed = input.sprint ? SPRINT_SPEED : PLAYER_SPEED;
+    player.yaw = input.yaw;
+    const sin = Math.sin(input.yaw);
+    const cos = Math.cos(input.yaw);
+    // forward = +Z and screen-right = -X at yaw 0 (matches the renderer's view).
+    const vx = (input.moveZ * sin - input.moveX * cos) * speed;
+    const vz = (input.moveZ * cos + input.moveX * sin) * speed;
+    player.x = clamp(player.x + vx * dt, -BOUNDS, BOUNDS);
+    player.z = clamp(player.z + vz * dt, -BOUNDS, BOUNDS);
+  }
+
+  private wander(ai: EnemyAi, dt: number): void {
+    const entity = this.enemyAiEntity(ai);
+    if (!entity) return;
+    ai.timer -= dt;
+    if (ai.timer <= 0 || Math.abs(entity.x) > BOUNDS || Math.abs(entity.z) > BOUNDS) {
+      const angle = this.rand() * Math.PI * 2;
+      ai.dirX = Math.cos(angle);
+      ai.dirZ = Math.sin(angle);
+      ai.timer = 1 + this.rand() * 3;
+      entity.x = clamp(entity.x, -BOUNDS, BOUNDS);
+      entity.z = clamp(entity.z, -BOUNDS, BOUNDS);
+    }
+    entity.x += ai.dirX * ENEMY_SPEED * dt;
+    entity.z += ai.dirZ * ENEMY_SPEED * dt;
+  }
+
+  private resolvePickups(): void {
+    const players = [...this.entities.values()].filter((e) => e.kind === 'player');
+    for (const [id, item] of [...this.entities]) {
+      if (item.kind !== 'item') continue;
+      for (const player of players) {
+        const dx = item.x - player.x;
+        const dz = item.z - player.z;
+        if (dx * dx + dz * dz <= PICKUP_RADIUS * PICKUP_RADIUS) {
+          this.entities.delete(id);
+          this.scores.set(player.id, (this.scores.get(player.id) ?? 0) + 1);
+          const [x, z] = this.randomSpawn();
+          this.spawn('item', x, z);
+          break;
+        }
+      }
+    }
+  }
+
+  private spawnPlayer(id: number, total: number): void {
+    // Spread players along the X axis so they don't overlap at spawn.
+    const x = (id - (total - 1) / 2) * 3;
+    const entity: Entity = { id, kind: 'player', x, y: 0, z: 0, yaw: 0, hp: 100, alive: true };
+    this.entities.set(id, entity);
+    this.scores.set(id, 0);
+  }
+
+  private spawn(kind: EntityKind, x: number, z: number): Entity {
+    const entity: Entity = { id: this.nextId++, kind, x, y: 0, z, yaw: 0, hp: 100, alive: true };
+    this.entities.set(entity.id, entity);
+    if (kind === 'enemy') {
+      const angle = this.rand() * Math.PI * 2;
+      this.enemyAi.set(entity.id, { dirX: Math.cos(angle), dirZ: Math.sin(angle), timer: 1 + this.rand() * 3 });
+    }
+    return entity;
+  }
+
+  private enemyAiEntity(ai: EnemyAi): Entity | undefined {
+    for (const [id, e] of this.entities) {
+      if (this.enemyAi.get(id) === ai) return e;
+    }
+    return undefined;
+  }
+
+  private randomSpawn(): [number, number] {
+    return [(this.rand() * 2 - 1) * BOUNDS, (this.rand() * 2 - 1) * BOUNDS];
+  }
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return v < lo ? lo : v > hi ? hi : v;
+}

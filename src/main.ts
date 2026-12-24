@@ -1,0 +1,548 @@
+// 2026 MCHIGM all right served
+// built by Claude Sonnet 5.6 + DeepSeek V4 Pro
+
+import { Camera } from "./render/camera.ts";
+import { createWebGPURenderer } from "./render/webgpu.ts";
+import { createWebGL2Renderer } from "./render/webgl2.ts";
+import type { Renderer, RenderEntity } from "./render/renderer.ts";
+import type { EntityKind } from "./sim/types.ts";
+import type { InputState, SnapshotMessage, WorkerOut } from "./sim/protocol.ts";
+import { TICK_MS } from "./sim/tick.ts";
+import { bindInput } from "./input.ts";
+import { StorageService } from "./storage/storage.ts";
+import { MatchSession } from "./net/session.ts";
+import type { NetSnapshot } from "./net/messages.ts";
+import { createPeerBindings, type PeerBindings } from "./net/bindings.ts";
+import { WorldGossip } from "./world/gossip.ts";
+import { createOp } from "./world/crdt.ts";
+import { importPublicKey, signPayload } from "./storage/identity.ts";
+import { createNetworkMonitor, createReplicationGuard } from "./net/network.ts";
+
+const stageEl = document.querySelector<HTMLCanvasElement>("#stage");
+const hudEl = document.querySelector<HTMLDivElement>("#hud");
+const storageEl = document.querySelector<HTMLDivElement>("#storage");
+const hostBtn = document.querySelector<HTMLButtonElement>("#host");
+const joinBtn = document.querySelector<HTMLButtonElement>("#join");
+const exportBtn = document.querySelector<HTMLButtonElement>("#export");
+const importBtn = document.querySelector<HTMLButtonElement>("#import");
+const importFile = document.querySelector<HTMLInputElement>("#import-file");
+const diagEl = document.querySelector<HTMLDivElement>("#diag");
+if (
+  !stageEl ||
+  !hudEl ||
+  !storageEl ||
+  !hostBtn ||
+  !joinBtn ||
+  !exportBtn ||
+  !importBtn ||
+  !importFile ||
+  !diagEl
+) {
+  throw new Error("Missing #stage, #hud, or UI elements");
+}
+const stage: HTMLCanvasElement = stageEl;
+const hud: HTMLDivElement = hudEl;
+const storageStatus: HTMLDivElement = storageEl;
+const hostButton: HTMLButtonElement = hostBtn;
+const joinButton: HTMLButtonElement = joinBtn;
+const exportButton: HTMLButtonElement = exportBtn;
+const importButton: HTMLButtonElement = importBtn;
+const importInput: HTMLInputElement = importFile;
+const diagBox: HTMLDivElement = diagEl;
+
+const COLOR: Record<EntityKind, [number, number, number]> = {
+  player: [0.3, 0.8, 0.4],
+  enemy: [0.85, 0.3, 0.3],
+  item: [0.9, 0.8, 0.2],
+};
+const SELF_COLOR: [number, number, number] = [0.3, 0.8, 0.4];
+const OTHER_PLAYER_COLOR: [number, number, number] = [0.35, 0.6, 0.95];
+const SCALE: Record<EntityKind, number> = { player: 1, enemy: 1, item: 0.35 };
+
+type Mode = "local" | "host" | "client";
+const MAX_PLAYERS = 10;
+
+const camera = new Camera();
+const storage = new StorageService();
+let storageReady = false;
+let lastScore = 0;
+let renderer: Renderer | null = null;
+let prev: SnapshotMessage | null = null;
+let curr: SnapshotMessage | null = null;
+let prevAt = 0;
+let currAt = 0;
+
+let mode: Mode = "local";
+let session: MatchSession | null = null;
+let selfPlayerId = 0;
+let roomCode = "";
+let slotByPeer = new Map<string, number>();
+let nextSlot = 1;
+let bindings: PeerBindings | null = null;
+let worldGossip: WorldGossip | null = null;
+let gossipSeq = 0;
+let gossipLamport = 0;
+let qualityScale = 1;
+let frameEma = 16.7;
+let lastFrameAt = 0;
+let diagVisible = false;
+let gpuInfo = "unknown";
+
+const networkState = createNetworkMonitor();
+const replicationGuard = createReplicationGuard(networkState);
+
+function deviceRatio(): number {
+  return Math.min(window.devicePixelRatio || 1, 2) * qualityScale;
+}
+
+function resize(): void {
+  if (!renderer) return;
+  const w = Math.max(1, Math.floor(stage.clientWidth * deviceRatio()));
+  const h = Math.max(1, Math.floor(stage.clientHeight * deviceRatio()));
+  if (stage.width !== w || stage.height !== h) {
+    stage.width = w;
+    stage.height = h;
+    renderer.resize(w, h);
+  }
+}
+
+const worker = new Worker(new URL("./workers/sim.worker.ts", import.meta.url), {
+  type: "module",
+});
+
+function applySnapshot(msg: SnapshotMessage): void {
+  prev = curr;
+  curr = msg;
+  prevAt = currAt;
+  currAt = performance.now();
+  if (msg.score > lastScore) {
+    const delta = msg.score - lastScore;
+    lastScore = msg.score;
+    if (storageReady)
+      void storage.appendPrivate("p:score", {
+        score: msg.score,
+        tick: msg.tick,
+      });
+    if (mode === "host") void recordGlobalPickup(delta);
+  }
+}
+
+function toNetSnapshot(msg: SnapshotMessage): NetSnapshot {
+  return {
+    k: "snap",
+    tick: msg.tick,
+    score: msg.score,
+    scores: msg.scores,
+    entities: msg.entities,
+  };
+}
+
+function fromNetSnapshot(snap: NetSnapshot): SnapshotMessage {
+  return {
+    type: "snapshot",
+    tick: snap.tick,
+    score: snap.score,
+    scores: snap.scores,
+    entities: snap.entities,
+  };
+}
+
+worker.addEventListener("message", (event: MessageEvent<WorkerOut>) => {
+  const msg = event.data;
+  if (msg.type === "snapshot") {
+    applySnapshot(msg);
+    if (mode === "host" && session)
+      session.broadcastSnapshot(toNetSnapshot(msg));
+  }
+});
+
+const input = bindInput({
+  canvas: stage,
+  onLook(dx, dy) {
+    camera.addYaw(-dx * 0.0022);
+    camera.addPitch(-dy * 0.0022);
+  },
+  onToggle() {
+    camera.toggleMode();
+  },
+});
+
+function selfId(): number {
+  return mode === "client" ? selfPlayerId : 0;
+}
+
+function buildEntities(now: number): RenderEntity[] {
+  if (!curr) return [];
+  const elapsed = currAt - prevAt;
+  const alpha = elapsed > 0 ? clamp((now - prevAt) / elapsed, 0, 1) : 1;
+  return curr.entities.map((e) => {
+    const before = prev?.entities.find((p) => p.id === e.id);
+    const x = lerp(before?.x ?? e.x, e.x, alpha);
+    const y = lerp(before?.y ?? e.y, e.y, alpha);
+    const z = lerp(before?.z ?? e.z, e.z, alpha);
+    const color =
+      e.kind === "player"
+        ? e.id === selfId()
+          ? SELF_COLOR
+          : OTHER_PLAYER_COLOR
+        : COLOR[e.kind];
+    return {
+      id: e.id,
+      pos: [x, y, z] as [number, number, number],
+      yaw: e.yaw,
+      scale: SCALE[e.kind],
+      color,
+    };
+  });
+}
+
+function playerPos(): [number, number, number] {
+  const p = curr?.entities.find((e) => e.id === selfId());
+  return p ? [p.x, p.y, p.z] : [0, 0, 0];
+}
+
+function updateHud(): void {
+  if (!renderer) return;
+  let suffix = "";
+  if (mode === "host") suffix = ` | host (code ${roomCode})`;
+  else if (mode === "client")
+    suffix = selfPlayerId >= 0 ? ` | player ${selfPlayerId}` : " | spectator";
+  hud.textContent = `NetInfantry — ${renderer.backend} | camera ${camera.mode}${suffix} | score ${curr?.score ?? 0}`;
+}
+
+/** Frame-time driven quality tiers: drop render resolution when slow, recover when fast. */
+function adjustQuality(): void {
+  if (frameEma > 24 && qualityScale > 0.5) qualityScale -= 0.25;
+  else if (frameEma < 13 && qualityScale < 1) qualityScale += 0.25;
+}
+
+function updateDiag(): void {
+  if (!diagVisible) return;
+  const fps = frameEma > 0 ? Math.round(1000 / frameEma) : 0;
+  diagBox.textContent =
+    `backend ${renderer?.backend ?? "—"} | gpu ${gpuInfo} | fps ${fps} | ` +
+    `quality ${qualityScale.toFixed(2)} | mode ${mode} | peers ${session?.peerIds.length ?? 0} | ` +
+    `events ${storage.privateEventCount} | id ${storage.identity?.fingerprint.slice(0, 12) ?? "—"} | no telemetry`;
+}
+
+async function updateStorageStatus(): Promise<void> {
+  const status = await storage.status();
+  const chainOk = await storage.verifyPrivateChain();
+  const mb = (n: number): string => (n / (1024 * 1024)).toFixed(2);
+  storageStatus.textContent =
+    `storage: ${status.persisted ? "persistent" : "not persisted"} | ` +
+    `${mb(status.usage)} MB / ${mb(status.quota)} MB | events ${storage.privateEventCount} | ` +
+    `chain ${chainOk ? "valid" : "INVALID"} | id ${status.fingerprint ? status.fingerprint.slice(0, 12) : "—"}`;
+}
+
+function download(filename: string, text: string): void {
+  const blob = new Blob([text], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function randomCode(): string {
+  const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  let out = "";
+  for (let i = 0; i < 4; i++)
+    out += chars[Math.floor(Math.random() * chars.length)];
+  return out;
+}
+
+function routeFromHash(): void {
+  const hash = window.location.hash.replace(/^#/, "");
+  if (!hash || session) return;
+  if (hash === "host") void startHost();
+  else if (hash.startsWith("join="))
+    void startClientWithCode(hash.slice("join=".length).toUpperCase());
+}
+
+function initHostWorker(): void {
+  worker.postMessage({ type: "init", seed: 1337, playerCount: MAX_PLAYERS });
+}
+
+function assignSlot(peerId: string): void {
+  if (mode !== "host" || !session) return;
+  const slot = nextSlot < MAX_PLAYERS ? nextSlot++ : -1;
+  slotByPeer.set(peerId, slot);
+  session.assignSlot(peerId, slot);
+}
+
+async function recordGlobalPickup(delta: number): Promise<void> {
+  const identity = storage.identity;
+  if (!identity || !worldGossip || delta <= 0) return;
+  const op = await createOp(
+    {
+      kind: "inc",
+      key: "pickups",
+      delta,
+      owner: identity.fingerprint,
+      seq: ++gossipSeq,
+      lamport: ++gossipLamport,
+    },
+    (data) => signPayload(identity.privateKey, data),
+  );
+  worldGossip.applyOp("0:0", op);
+}
+
+async function pinMyBackup(peerId: string): Promise<void> {
+  if (!bindings || !storage.identity) return;
+  const bytes = await storage.privateSaveBytes();
+  if (bytes)
+    await bindings.pinBackup(
+      peerId,
+      `private:${storage.identity.fingerprint}`,
+      bytes,
+    );
+}
+
+async function announceTo(peerId: string): Promise<void> {
+  if (!bindings) return;
+  await bindings.announce(peerId);
+  await pinMyBackup(peerId);
+}
+
+function setupPeerSync(): void {
+  const sessionNow = session;
+  const identity = storage.identity;
+  const backupKey = storage.backupKey;
+  if (!sessionNow || !identity || !backupKey) return;
+
+  worldGossip = new WorldGossip();
+  const knownKeys = new Map<string, CryptoKey>();
+  knownKeys.set(identity.fingerprint, identity.publicKey);
+
+  sessionNow.broadcastHello({
+    fingerprint: identity.fingerprint,
+    publicJwk: identity.publicJwk,
+  });
+  sessionNow.onHello((_peerId, hello) => {
+    void importPublicKey(hello.publicJwk).then((key) =>
+      knownKeys.set(hello.fingerprint, key),
+    );
+  });
+
+  bindings = createPeerBindings({
+    replication: sessionNow.replicationTransport(),
+    gossip: sessionNow.gossipTransport(),
+    store: storage.friendLogs(),
+    backupKey,
+    resolveKey: (owner) => knownKeys.get(owner) ?? null,
+    world: worldGossip,
+    guard: replicationGuard,
+  });
+
+  for (const peerId of sessionNow.peerIds) void announceTo(peerId);
+  setInterval(() => {
+    if (session)
+      for (const peerId of session.peerIds) void announceTo(peerId);
+  }, 10000);
+}
+
+async function becomeHost(): Promise<void> {
+  // Host migration: re-init the authoritative world and reassign slots.
+  // Full authoritative-state handoff is deferred (see AGENTS.md P2 notes).
+  mode = "host";
+  selfPlayerId = 0;
+  slotByPeer = new Map();
+  nextSlot = 1;
+  initHostWorker();
+  if (session) for (const peerId of session.peerIds) assignSlot(peerId);
+}
+
+function wireSession(): void {
+  if (!session) return;
+  session.onInput((_peerId, playerId, input) => {
+    if (mode === "host") worker.postMessage({ type: "input", playerId, input });
+  });
+  session.onSnapshot((snap) => {
+    if (mode === "client") applySnapshot(fromNetSnapshot(snap));
+  });
+  session.onAssign((playerId) => {
+    selfPlayerId = playerId;
+  });
+}
+
+async function startHost(): Promise<void> {
+  mode = "host";
+  selfPlayerId = 0;
+  slotByPeer = new Map();
+  nextSlot = 1;
+  roomCode = randomCode();
+  let joined: MatchSession | null = null;
+  joined = await MatchSession.join(roomCode, {
+    onPeerJoin: (peerId) => {
+      assignSlot(peerId);
+      void announceTo(peerId);
+    },
+    onPeerLeave: (peerId) => {
+      slotByPeer.delete(peerId);
+    },
+    onHostChange: (hostId) => {
+      // `joined` is null during construction (initial election): any callback
+      // then means someone smaller is host, so we are a client.
+      if (joined && hostId === joined.selfId) void becomeHost();
+      else mode = "client";
+    },
+  });
+  session = joined;
+  wireSession();
+  initHostWorker();
+  setupPeerSync();
+  hostButton.disabled = true;
+  joinButton.disabled = true;
+}
+
+async function startClientWithCode(code: string): Promise<void> {
+  mode = "client";
+  selfPlayerId = -1;
+  roomCode = code;
+  let joined: MatchSession | null = null;
+  joined = await MatchSession.join(code, {
+    onPeerJoin: (peerId) => void announceTo(peerId),
+    onHostChange: (hostId) => {
+      if (joined && hostId === joined.selfId) void becomeHost();
+      else mode = "client";
+    },
+  });
+  session = joined;
+  // We may have won the election immediately (smallest id): take over hosting.
+  if (joined.isHost) void becomeHost();
+  wireSession();
+  setupPeerSync();
+  hostButton.disabled = true;
+  joinButton.disabled = true;
+}
+
+async function startClient(): Promise<void> {
+  const code = (window.prompt("Enter room code") ?? "").trim().toUpperCase();
+  if (!code) return;
+  await startClientWithCode(code);
+}
+
+let lastSent = 0;
+function frame(now: number): void {
+  const dt = lastFrameAt > 0 ? now - lastFrameAt : 16.7;
+  lastFrameAt = now;
+  frameEma = frameEma * 0.9 + Math.min(dt, 200) * 0.1;
+  adjustQuality();
+
+  if (now - lastSent >= TICK_MS) {
+    lastSent = now;
+    const m = input.move();
+    const state: InputState = {
+      moveX: m.x,
+      moveZ: m.z,
+      yaw: camera.yaw,
+      sprint: m.sprint,
+    };
+    if (mode === "host" || mode === "local") {
+      worker.postMessage({ type: "input", playerId: 0, input: state });
+    } else if (mode === "client" && session && selfPlayerId >= 0) {
+      session.sendInput(selfPlayerId, state);
+    }
+  }
+
+  if (renderer && curr) {
+    resize();
+    renderer.render({
+      camera: camera.poseFor(playerPos()),
+      entities: buildEntities(now),
+    });
+  }
+  updateHud();
+  requestAnimationFrame(frame);
+}
+
+async function start(): Promise<void> {
+  try {
+    renderer = await createWebGPURenderer(stage);
+  } catch (err) {
+    console.warn("WebGPU unavailable, falling back to WebGL2:", err);
+    renderer = createWebGL2Renderer(stage);
+  }
+
+  await storage.init();
+  await storage.appendPrivate("p:session", {
+    startedAt: Date.now(),
+    backend: renderer.backend,
+  });
+  storageReady = true;
+  await updateStorageStatus();
+  setInterval(() => void updateStorageStatus(), 5000);
+
+  // Local diagnostics (telemetry-free: never sent anywhere). Toggle with I.
+  try {
+    if (navigator.gpu) {
+      const adapter = await navigator.gpu.requestAdapter();
+      gpuInfo = adapter
+        ? `${adapter.info.vendor ?? "?"}/${adapter.info.architecture ?? "?"}`
+        : "webgl2";
+    } else {
+      gpuInfo = "webgl2";
+    }
+  } catch {
+    gpuInfo = "webgl2";
+  }
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "KeyI") {
+      diagVisible = !diagVisible;
+      diagBox.style.display = diagVisible ? "block" : "none";
+    }
+  });
+  setInterval(updateDiag, 1000);
+
+  hostButton.addEventListener("click", () => void startHost());
+  joinButton.addEventListener("click", () => void startClient());
+  exportButton.addEventListener("click", () => {
+    void storage.exportPrivate().then((json) => {
+      if (json) {
+        download("netinfantry-save.json", json);
+        storageStatus.textContent = "Exported netinfantry-save.json";
+      }
+    });
+  });
+  importButton.addEventListener("click", () => importInput.click());
+  importInput.addEventListener("change", () => {
+    const file = importInput.files?.[0];
+    if (!file) return;
+    void file.text().then(async (text) => {
+      const ok = await storage.importPrivate(text);
+      storageStatus.textContent = ok
+        ? "Import OK — save restored."
+        : "Import FAILED (invalid or tampered).";
+      await updateStorageStatus();
+    });
+    importInput.value = "";
+  });
+
+  // URL shortcuts: #host creates a room; #join=CODE joins one.
+  routeFromHash();
+  window.addEventListener("hashchange", routeFromHash);
+
+  // Local single-player world (the default mode).
+  worker.postMessage({ type: "init", seed: 1337 });
+
+  resize();
+  requestAnimationFrame(frame);
+}
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+  });
+}
+
+void start();
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return v < lo ? lo : v > hi ? hi : v;
+}
