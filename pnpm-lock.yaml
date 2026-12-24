@@ -14,6 +14,9 @@ importers:
       '@babylonjs/loaders':
         specifier: ^9.40.0
         version: 9.40.0(@babylonjs/core@9.40.0)(babylonjs-gltf2interface@9.40.0)
+      '@babylonjs/serializers':
+        specifier: ^9.40.0
+        version: 9.40.0(@babylonjs/core@9.40.0)(babylonjs-gltf2interface@9.40.0)
       trystero:
         specifier: ^0.27.0
         version: 0.27.0
@@ -38,6 +41,12 @@ packages:
 
   '@babylonjs/loaders@9.40.0':
     resolution: {integrity: sha512-Tp91AhdU7nPq1kX+UASKxr4i3kx/SflDSWe6BxhL6YmfTCPKtHJeHW2XRL9wxx5TqLEVitkmbptkbZKxZ3e1aw==}
+    peerDependencies:
+      '@babylonjs/core': ^9.0.0
+      babylonjs-gltf2interface: ^9.0.0
+
+  '@babylonjs/serializers@9.40.0':
+    resolution: {integrity: sha512-+asRXCWCgDW+BKIHH8pRS6QRIWr/ujG7/fMJyYvngeabfPF+OdoM8mDPlyblCS92cEhgHxOesHv47Xircrx3tA==}
     peerDependencies:
       '@babylonjs/core': ^9.0.0
       babylonjs-gltf2interface: ^9.0.0
@@ -594,6 +603,11 @@ snapshots:
   '@babylonjs/core@9.40.0': {}
 
   '@babylonjs/loaders@9.40.0(@babylonjs/core@9.40.0)(babylonjs-gltf2interface@9.40.0)':
+    dependencies:
+      '@babylonjs/core': 9.40.0
+      babylonjs-gltf2interface: 9.40.0
+
+  '@babylonjs/serializers@9.40.0(@babylonjs/core@9.40.0)(babylonjs-gltf2interface@9.40.0)':
     dependencies:
       '@babylonjs/core': 9.40.0
       babylonjs-gltf2interface: 9.40.0

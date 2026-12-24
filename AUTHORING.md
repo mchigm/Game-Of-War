@@ -10,6 +10,7 @@ missing, so the contract is enforced.
 
 | Editor | Command / how to open |
 |---|---|
+| **Built-in model editor** (offline `.glb` tuning) | `pnpm dev` → open `http://127.0.0.1:5173/model-editor.html` — load a `.glb`, click a mesh to tune its transform + colour, then Export `.glb` (all local) |
 | **Pyxel editor** (pixel art + chiptune) | `pnpm pyxel:edit` — opens `assets-src/pyxel/netinfantry.pyxres` (draw in the Image bank, compose Sounds/Music, Ctrl+S to save, Esc to exit) |
 | **PlayCanvas Editor** (browser 3D modelling) | https://playcanvas.com → free account → New Project → open Editor → import/author, then **Export → glTF (.glb)** |
 | **Blender** (offline 3D modelling) | blender.org → model + UV-unwrap → **File → Export → glTF 2.0 (.glb)** with animations/materials |

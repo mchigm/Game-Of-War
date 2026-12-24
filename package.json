@@ -23,6 +23,7 @@
   "dependencies": {
     "@babylonjs/core": "^9.40.0",
     "@babylonjs/loaders": "^9.40.0",
+    "@babylonjs/serializers": "^9.40.0",
     "trystero": "^0.27.0"
   }
 }

@@ -27,7 +27,11 @@ pnpm typecheck    # tsc --noEmit
 pnpm test         # vitest run (all tests)
 pnpm build        # typecheck + production build → dist/
 pnpm assets       # regenerate placeholder models + Pyxel chiptune WAVs
+pnpm pyxel:edit   # open the Pyxel pixel-art/chiptune editor on the repo resource
 ```
+
+Dev tools (served by `pnpm dev`):
+- **Model editor** — `http://127.0.0.1:5173/model-editor.html` (offline `.glb` tuner).
 
 ## Playing
 
