@@ -35,7 +35,22 @@ export interface RestoreStateMessage {
   state: WorldState;
 }
 
-export type WorkerIn = InitMessage | InputMessage | GetStateMessage | RestoreStateMessage;
+/** Freeze the simulation (e.g. while the integrated menu is open). */
+export interface PauseMessage {
+  type: 'pause';
+}
+
+export interface ResumeMessage {
+  type: 'resume';
+}
+
+export type WorkerIn =
+  | InitMessage
+  | InputMessage
+  | GetStateMessage
+  | RestoreStateMessage
+  | PauseMessage
+  | ResumeMessage;
 
 export interface ReadyMessage {
   type: 'ready';

@@ -1,0 +1,173 @@
+/**
+ * Integrated Menu (IM) — the in-game pane opened with `I` (closed with `I`,
+ * `Esc`, or the Exit function). Opening it pauses the simulation via the
+ * worker's pause/resume messages.
+ *
+ * Structure (data-driven so mods can extend it):
+ *  - Horizontal tabs: `IM_TABS` is extensible — mods may push new tabs
+ *    (stage-2 behavior packs map functions onto them).
+ *  - Vertical functions: `IM_FUNCTIONS` is a FIXED list of ten — mods cannot
+ *    add functions, but each function's per-tab behaviour is fine-tuned via
+ *    `handlers` (a `'*'` wildcard applies to every tab). Unimplemented
+ *    functions show a "reserved" status; see the tracking issues on GitHub.
+ */
+
+export interface ImTab {
+  id: string;
+  label: string;
+}
+
+export interface ImContext {
+  /** Show a one-line status in the pane. */
+  status(text: string): void;
+  /** Close the menu (equivalent to `I` / `Esc` / the Exit function). */
+  close(): void;
+}
+
+export interface ImFunction {
+  id: string;
+  label: string;
+  /** Per-tab handler; missing entry = reserved for future development. */
+  handlers: Partial<Record<string, (tab: ImTab, ctx: ImContext) => void>>;
+}
+
+export const IM_TABS: ImTab[] = [
+  { id: 'map', label: 'Map' },
+  { id: 'action', label: 'Action' },
+  { id: 'home', label: 'Home' },
+  { id: 'items', label: 'Items' },
+  { id: 'backpack', label: 'Backpack & Cosmetics' },
+  { id: 'settings', label: 'Settings' },
+];
+
+const reserved = (feature: string): Partial<Record<string, (tab: ImTab, ctx: ImContext) => void>> => ({
+  '*': (tab, ctx) => ctx.status(`${feature} on ${tab.label}: reserved — future feature.`),
+});
+
+export const IM_FUNCTIONS: readonly ImFunction[] = [
+  {
+    id: 'selectAll',
+    label: 'Select/Deselect ALL',
+    handlers: {
+      '*': (tab, ctx) => {
+        const next = !selectedAll.has(tab.id);
+        if (next) selectedAll.add(tab.id);
+        else selectedAll.delete(tab.id);
+        ctx.status(`${tab.label}: ALL ${next ? 'selected' : 'deselected'} (UI state — per-tab game selection is a future feature).`);
+      },
+    },
+  },
+  { id: 'exit', label: 'Exit', handlers: { '*': (_tab, ctx) => ctx.close() } },
+  { id: 'text', label: 'Text', handlers: reserved('Text (chat + cheats)') },
+  { id: 'console', label: 'Console', handlers: reserved('Console') },
+  { id: 'select', label: 'Select', handlers: reserved('Select (drag-rectangle selection)') },
+  { id: 'expand', label: 'Expand', handlers: reserved('Expand (contextual menu)') },
+  { id: 'reserved7', label: 'Reserved 7', handlers: reserved('Function slot 7') },
+  { id: 'reserved8', label: 'Reserved 8', handlers: reserved('Function slot 8') },
+  { id: 'reserved9', label: 'Reserved 9', handlers: reserved('Function slot 9') },
+  { id: 'reserved10', label: 'Reserved 10', handlers: reserved('Function slot 10') },
+];
+
+/** Per-tab "select all" UI state (placeholder until game selection lands). */
+const selectedAll = new Set<string>();
+
+// ---------------------------------------------------------------------------
+// DOM wiring (browser-only; registry above is import-safe in node).
+// ---------------------------------------------------------------------------
+let activeTab: ImTab = IM_TABS[0]!;
+let open = false;
+let onOpen: () => void = () => undefined;
+let onClose: () => void = () => undefined;
+
+const pane = (): HTMLElement | null => document.getElementById('im');
+const statusLine = (): HTMLElement | null => document.getElementById('im-status');
+
+export function isImOpen(): boolean {
+  return open;
+}
+
+export function openIm(): void {
+  if (open) return;
+  open = true;
+  const el = pane();
+  if (el) el.hidden = false;
+  setStatus(`IM open — tab ${activeTab.label}.`);
+  onOpen();
+}
+
+export function closeIm(): void {
+  if (!open) return;
+  open = false;
+  const el = pane();
+  if (el) el.hidden = true;
+  onClose();
+}
+
+export function toggleIm(): void {
+  if (open) closeIm();
+  else openIm();
+}
+
+function setStatus(text: string): void {
+  const line = statusLine();
+  if (line) line.textContent = text;
+}
+
+const ctx: ImContext = {
+  status: setStatus,
+  close: closeIm,
+};
+
+function renderTabs(): void {
+  const bar = document.getElementById('im-tabs');
+  if (!bar) return;
+  bar.textContent = '';
+  for (const tab of IM_TABS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = tab.label;
+    btn.classList.toggle('active', tab.id === activeTab.id);
+    btn.addEventListener('click', () => {
+      activeTab = tab;
+      renderTabs();
+      setStatus(`tab ${tab.label}.`);
+    });
+    bar.appendChild(btn);
+  }
+}
+
+function renderFunctions(): void {
+  const list = document.getElementById('im-functions');
+  if (!list) return;
+  list.textContent = '';
+  for (const fn of IM_FUNCTIONS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = fn.label;
+    if (selectedAll.has(activeTab.id) && fn.id === 'selectAll') {
+      btn.textContent = `${fn.label} ✓`;
+    }
+    btn.addEventListener('click', () => {
+      const handler = fn.handlers[activeTab.id] ?? fn.handlers['*'];
+      if (handler) handler(activeTab, ctx);
+      else setStatus(`${fn.label} on ${activeTab.label}: reserved — future feature.`);
+    });
+    list.appendChild(btn);
+  }
+}
+
+function refresh(): void {
+  renderTabs();
+  renderFunctions();
+}
+
+/**
+ * Build the pane and its controls. Call once after the DOM exists.
+ * `onOpen`/`onClose` are invoked around the menu's open state — wire them to
+ * the simulation pause/resume.
+ */
+export function initIm(opts: { onOpen(): void; onClose(): void }): void {
+  onOpen = opts.onOpen;
+  onClose = opts.onClose;
+  refresh();
+}
