@@ -36,7 +36,10 @@ import type { WorldState } from "./sim/world.ts";
 const stageEl = document.querySelector<HTMLCanvasElement>("#stage");
 const hudEl = document.querySelector<HTMLDivElement>("#hud");
 const storageEl = document.querySelector<HTMLDivElement>("#storage");
+const exportBtn = document.querySelector<HTMLButtonElement>("#export");
+const importBtn = document.querySelector<HTMLButtonElement>("#import");
 const importFile = document.querySelector<HTMLInputElement>("#import-file");
+const exitBtn = document.querySelector<HTMLButtonElement>("#exit");
 const musicFile = document.querySelector<HTMLInputElement>("#music-file");
 const diagEl = document.querySelector<HTMLDivElement>("#diag");
 const minimapEl = document.querySelector<HTMLCanvasElement>("#minimap");
@@ -44,7 +47,10 @@ if (
   !stageEl ||
   !hudEl ||
   !storageEl ||
+  !exportBtn ||
+  !importBtn ||
   !importFile ||
+  !exitBtn ||
   !musicFile ||
   !diagEl ||
   !minimapEl
@@ -54,7 +60,10 @@ if (
 const stage: HTMLCanvasElement = stageEl;
 const hud: HTMLDivElement = hudEl;
 const storageStatus: HTMLDivElement = storageEl;
+const exportButton: HTMLButtonElement = exportBtn;
+const importButton: HTMLButtonElement = importBtn;
 const importInput: HTMLInputElement = importFile;
+const exitButton: HTMLButtonElement = exitBtn;
 const musicInput: HTMLInputElement = musicFile;
 const diagBox: HTMLDivElement = diagEl;
 const minimapCanvas: HTMLCanvasElement = minimapEl;
@@ -853,26 +862,6 @@ async function start(): Promise<void> {
       }, () => `${(msens.overall * msens.right).toFixed(2)}×`);
       refreshDisplays();
 
-      panel.appendChild(section("Save"));
-
-      const exportBtn = document.createElement("button");
-      exportBtn.type = "button";
-      exportBtn.textContent = "Export save";
-      exportBtn.addEventListener("click", () => {
-        void storage.exportPrivate().then((json) => {
-          if (json) {
-            download("netinfantry-save.json", json);
-            storageStatus.textContent = "Exported netinfantry-save.json";
-          }
-        });
-      });
-
-      const importBtn = document.createElement("button");
-      importBtn.type = "button";
-      importBtn.textContent = "Import save";
-      importBtn.addEventListener("click", () => importInput.click());
-      panel.append(exportBtn, importBtn);
-
       panel.appendChild(section("Audio"));
 
       const musicBtn = document.createElement("button");
@@ -917,19 +906,24 @@ async function start(): Promise<void> {
       }, () => `${(VIEW_PITCH_RATE * sens.overall * sens.down).toFixed(2)} rad/s`);
       refreshDisplays();
 
-      panel.appendChild(section("Game"));
-
-      const exitGameBtn = document.createElement("button");
-      exitGameBtn.type = "button";
-      exitGameBtn.textContent = "Exit Game";
-      exitGameBtn.addEventListener("click", exitGame);
-      panel.appendChild(exitGameBtn);
-
       const hint = document.createElement("p");
       hint.textContent = "More settings to come.";
       panel.appendChild(hint);
     };
   }
+
+  // Top bar: save management + quit, kept outside the IM for quick access
+  // (the pane never covers the bar — it sits above with a higher z-index).
+  exportButton.addEventListener("click", () => {
+    void storage.exportPrivate().then((json) => {
+      if (json) {
+        download("netinfantry-save.json", json);
+        storageStatus.textContent = "Exported netinfantry-save.json";
+      }
+    });
+  });
+  importButton.addEventListener("click", () => importInput.click());
+  exitButton.addEventListener("click", exitGame);
 
   importInput.addEventListener("change", () => {
     const file = importInput.files?.[0];

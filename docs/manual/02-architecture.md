@@ -118,21 +118,21 @@ worker (sim.worker.ts)
 - `I` expands the top pane and **pauses the simulation** (worker `pause`/`resume`
   messages stop/restart the 30 Hz interval — see `src/workers/sim.worker.ts`).
   `I`, `Esc`, or the **Exit** function close it.
-- Layout: a horizontal **tab bar** (six tabs: Map, Action, Home, Items,
-  Backpack & Cosmetics, Settings) above a vertical **function list** (ten
-  fixed functions: Select/Deselect ALL, Exit, Text, Console, Select, Expand,
-  and four reserved slots). Every tab opens a **content panel** below the bar
+- Layout is **table-style**: a horizontal **tab bar** across the top (six tabs:
+  Map, Action, Home, Items, Backpack & Cosmetics, Settings) is the header row;
+  the vertical **function list** (ten fixed functions: Select/Deselect ALL,
+  Exit, Text, Console, Select, Expand, and four reserved slots) is the left
+  header column; each tab's **content panel** fills the body cell
   (`ImTab.render` builds it lazily); tabs without one show a placeholder.
-  **Settings** is the control hub, in sections: **Multiplayer** (Host/Join —
-  close the menu and start the session, disabled once a session exists),
-  **Controls** (invert strafe A/D + forward/back W/S toggles and five per-key
-  speed sliders — overall, forward, back, strafe left, strafe right — showing
-  the combined multiplier), **Save** (Export save / Import save), **Audio**
+  **Settings** sections: **Multiplayer** (Host/Join — close the menu and start
+  the session, disabled once a session exists), **Controls** (invert strafe
+  A/D + forward/back W/S toggles and five per-key speed sliders), **Audio**
   (Music picker), **View** (invert left/right + up/down toggles and five
-  sensitivity sliders — overall, turn left, turn right, look up, look down —
-  showing effective rad/s) and **Game** (Exit Game — tears the game down:
-  worker terminated, session left, loop stopped, audio stopped, "Game closed"
-  screen). There is no always-on top bar; everything lives behind `I`.
+  sensitivity sliders showing effective rad/s).
+- The always-on **top-right bar** keeps **Export save / Import save / Exit**
+  (Exit tears the game down: worker terminated, session left, loop stopped,
+  audio stopped, "Game closed" screen). The bar sits above the IM pane
+  (higher z-index), so it stays clickable while the menu is open.
 - Mod contract (`src/menu/im.ts`): tabs live in the extensible `IM_TABS`
   registry — mods may add tabs; the ten functions in `IM_FUNCTIONS` are a
   **fixed** contract that behaviour packs tune per tab via `handlers` (a `'*'`

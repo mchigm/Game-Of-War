@@ -14,18 +14,22 @@
       #stage { display: block; width: 100vw; height: 100vh; }
       #hud { position: fixed; left: 12px; top: 12px; color: #dfe6ee; font: 13px/1.5 system-ui, sans-serif; user-select: none; }
       #storage { position: fixed; left: 12px; top: 36px; color: #9fb0c0; font: 12px/1.5 system-ui, sans-serif; user-select: none; }
+      #controls { position: fixed; right: 12px; top: 12px; display: flex; gap: 8px; z-index: 15; }
+      #controls button { font: 12px system-ui, sans-serif; padding: 4px 10px; border: 1px solid #4a5568; border-radius: 4px; background: #2d3748; color: #dfe6ee; cursor: pointer; }
       #diag { position: fixed; right: 12px; bottom: 12px; max-width: 90vw; color: #7fd4a8; font: 11px/1.5 ui-monospace, monospace; background: rgba(20, 24, 30, 0.85); padding: 6px 8px; border-radius: 4px; user-select: none; white-space: pre-wrap; }
       #stage { touch-action: none; }
       #minimap { position: fixed; left: 12px; bottom: 12px; width: 160px; height: 160px; image-rendering: pixelated; border: 1px solid #4a5568; background: #1a1e24; }
       #im { position: fixed; top: 0; left: 50%; transform: translateX(-50%); width: min(560px, 92vw); background: #1c2129; border: 1px solid #4a5568; border-top: none; border-radius: 0 0 8px 8px; padding: 10px; z-index: 10; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
-      #im-tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid #4a5568; padding-bottom: 8px; margin-bottom: 8px; }
+      #im-tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid #4a5568; padding-bottom: 8px; }
       #im-tabs button { font: 12px system-ui, sans-serif; padding: 4px 10px; border: 1px solid #4a5568; border-radius: 4px; background: #2d3748; color: #dfe6ee; cursor: pointer; }
       #im-tabs button.active { background: #3b82f6; border-color: #3b82f6; color: #ffffff; }
-      #im-functions { display: flex; flex-direction: column; gap: 4px; }
+      /* Table layout: tabs = top header, functions = left header column, content = body. */
+      #im-body { display: grid; grid-template-columns: max-content 1fr; gap: 10px; margin-top: 8px; }
+      #im-functions { display: flex; flex-direction: column; gap: 4px; min-width: 170px; }
       #im-functions button { font: 13px system-ui, sans-serif; text-align: left; padding: 6px 10px; border: 1px solid transparent; border-radius: 4px; background: #232a33; color: #dfe6ee; cursor: pointer; }
       #im-functions button:hover { background: #2d3748; border-color: #4a5568; }
       #im-status { margin-top: 8px; color: #7fd4a8; font: 11px/1.5 ui-monospace, monospace; }
-      #im-content { border-top: 1px solid #4a5568; padding-top: 8px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 6px; }
+      #im-content { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
       #im-content p { margin: 0; color: #9fb0c0; font: 12px/1.5 system-ui, sans-serif; }
       #im-content button { font: 13px system-ui, sans-serif; text-align: left; padding: 6px 10px; border: 1px solid #4a5568; border-radius: 4px; background: #2d3748; color: #dfe6ee; cursor: pointer; }
       #im-content button:hover { border-color: #7fd4a8; }
@@ -35,6 +39,8 @@
       @media (max-width: 640px) {
         #hud { font-size: 14px; left: max(8px, env(safe-area-inset-left)); top: max(8px, env(safe-area-inset-top)); }
         #storage { font-size: 13px; left: max(8px, env(safe-area-inset-left)); top: 44px; }
+        #controls { right: max(8px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); flex-wrap: wrap; justify-content: flex-end; max-width: 60vw; }
+        #controls button { font-size: 15px; padding: 10px 16px; }
       }
     </style>
   </head>
@@ -42,14 +48,21 @@
     <div id="hud">NetInfantry — loading…</div>
     <div id="storage"></div>
     <div id="diag" style="display: none"></div>
+    <div id="controls">
+      <button id="export" type="button">Export save</button>
+      <button id="import" type="button">Import save</button>
+      <button id="exit" type="button">Exit</button>
+    </div>
     <input id="import-file" type="file" accept="application/json,.json" hidden />
     <input id="music-file" type="file" accept=".mp3,.wav,.ogg,.m4a,audio/*" hidden />
     <canvas id="stage"></canvas>
     <canvas id="minimap" width="160" height="160"></canvas>
     <div id="im" hidden>
       <div id="im-tabs" role="tablist"></div>
-      <div id="im-content"></div>
-      <div id="im-functions"></div>
+      <div id="im-body">
+        <div id="im-functions"></div>
+        <div id="im-content"></div>
+      </div>
       <div id="im-status"></div>
     </div>
     <div id="quit" hidden>
