@@ -118,11 +118,22 @@ export async function createBabylonRenderer(canvas: HTMLCanvasElement): Promise<
       camera.setTarget(new Vector3(pose.target[0], pose.target[1], pose.target[2]));
       camera.fov = pose.fovYRad;
 
+      const seen = new Set<number>();
       for (const e of frame.entities) {
+        seen.add(e.id);
         const node = ensureEntity(e.id, e);
         node.root.position.set(e.pos[0], e.pos[1], e.pos[2]);
         node.root.rotation.y = e.yaw;
         node.root.scaling.setAll(e.scale);
+      }
+
+      // Dispose nodes for entities that left the frame (e.g. picked-up items,
+      // which respawn with new ids) so the map doesn't grow unbounded.
+      for (const [id, node] of entities) {
+        if (!seen.has(id)) {
+          node.root.dispose();
+          entities.delete(id);
+        }
       }
 
       // Simple idle "bob" for the local player (id 0) — stand-in for real
