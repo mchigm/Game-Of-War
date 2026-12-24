@@ -1,17 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
   clampFactor,
+  DEFAULT_CONTROL_SETTINGS,
   DEFAULT_DEBUG_SETTINGS,
   DEFAULT_IM_SETTINGS,
   DEFAULT_KEYBINDINGS,
   DEFAULT_MOVEMENT_SETTINGS,
   DEFAULT_VIEW_SETTINGS,
   keyLabel,
+  loadControlSettings,
   loadDebugSettings,
   loadImSettings,
   loadKeybindings,
   loadMovementSettings,
   loadViewSettings,
+  sanitizeControlSettings,
   sanitizeDebugSettings,
   sanitizeImSettings,
   sanitizeKeybindings,
@@ -96,6 +99,32 @@ describe('keybindings + IM settings', () => {
     expect(keyLabel('ArrowUp')).toBe('↑');
     expect(keyLabel('ShiftLeft')).toBe('Shift');
     expect(keyLabel('Space')).toBe('Space');
+  });
+});
+
+describe('control settings', () => {
+  it('defaults to a 250 ms double-tap window and 0.4× tip-walk speed', () => {
+    expect(DEFAULT_CONTROL_SETTINGS.doubleTapWindowMs).toBe(250);
+    expect(DEFAULT_CONTROL_SETTINGS.tiptoeSpeed).toBe(0.4);
+  });
+
+  it('sanitizes out-of-range values', () => {
+    const s = sanitizeControlSettings({ doubleTapWindowMs: 5000, tiptoeSpeed: -1 });
+    expect(s.doubleTapWindowMs).toBe(600);
+    expect(s.tiptoeSpeed).toBe(0.1);
+    expect(sanitizeControlSettings({}).doubleTapWindowMs).toBe(250);
+  });
+
+  it('loads defaults when storage is broken, values when valid', () => {
+    const broken = { getItem: () => { throw new Error('denied'); }, setItem: () => undefined } as unknown as Storage;
+    expect(loadControlSettings(broken).tiptoeSpeed).toBe(0.4);
+    const valid = {
+      getItem: () => JSON.stringify({ doubleTapWindowMs: 300, tiptoeSpeed: 0.25 }),
+      setItem: () => undefined,
+    } as unknown as Storage;
+    const loaded = loadControlSettings(valid);
+    expect(loaded.doubleTapWindowMs).toBe(300);
+    expect(loaded.tiptoeSpeed).toBe(0.25);
   });
 });
 

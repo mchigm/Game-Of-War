@@ -130,8 +130,21 @@ worker (sim.worker.ts)
 - **Lean** (`E` + arrows): Left/Right lean sideways (corrected base: E+→ leans
   right), Up leans up (look over), Down leans down (focus ground). Vertical
   lean raises/lowers the eye height (0.45 m first-person, 0.8 m third-person).
+- **Double-tap gestures** (Settings → Controls: window + tip-walk speed):
+  2× **W** auto-sprints while W stays held; 2× **S** tip-walks backwards at the
+  configured speed multiplier (default 0.4×) while S stays held.
 - Keys: WASD move (A strafes left, D strafes right — corrected base; the Settings
   invert toggles flip either axis), Shift sprint, `V` camera, `I` menu, `Esc` close menu, `F1` diagnostics, `M` mute.
+
+## Physics toolkit (`src/core/physics.ts`)
+
+- Pure SI-unit conversion + computation module (no DOM/timers): **time**
+  (ms/s/tick conversions at a given Hz), **length** (m/cm/km), **mass**
+  (kg/g), **temperature** (°C/K/°F), **density** (mass/volume relations).
+- Mechanics formulas: velocity/displacement under acceleration, kinetic energy,
+  momentum, force (F=ma), pressure, work, power, weight, free-fall time/impact
+  speed, and buoyant force — with standard gravity 9.81 m/s². Used by future
+  gameplay systems (ballistics, damage, effects); fully unit-tested.
 - **View & control settings** (`src/settings.ts`): invert options for view axes
   (left/right, up/down) and movement axes (strafe A/D, forward/back W/S), plus
   five-slider banks for each — view sensitivity in rad/s (base yaw 2.4 / pitch

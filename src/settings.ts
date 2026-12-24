@@ -209,6 +209,60 @@ export function saveKeybindings(bindings: Keybindings, storage: Storage = window
   }
 }
 
+// ---------------------------------------------------------------------------
+// Control settings — double-tap gestures.
+//   double-tap W → sprint; double-tap S → tip-walk backwards (slow sneak).
+// ---------------------------------------------------------------------------
+
+export interface ControlSettings {
+  /** Max ms between two taps of the same key to count as a double-tap. */
+  doubleTapWindowMs: number;
+  /** Backward speed multiplier while tip-walking (0.1–1). */
+  tiptoeSpeed: number;
+}
+
+export const DEFAULT_CONTROL_SETTINGS: ControlSettings = { doubleTapWindowMs: 250, tiptoeSpeed: 0.4 };
+export const DOUBLE_TAP_MIN_MS = 100;
+export const DOUBLE_TAP_MAX_MS = 600;
+export const TIPTOE_MIN = 0.1;
+export const TIPTOE_MAX = 1;
+
+function clampRange(v: number, lo: number, hi: number, fallback: number): number {
+  if (!Number.isFinite(v)) return fallback;
+  return Math.min(hi, Math.max(lo, v));
+}
+
+export function sanitizeControlSettings(raw: unknown): ControlSettings {
+  const r = (raw ?? {}) as Partial<ControlSettings>;
+  return {
+    doubleTapWindowMs: Math.round(
+      clampRange(Number(r.doubleTapWindowMs) || DEFAULT_CONTROL_SETTINGS.doubleTapWindowMs,
+        DOUBLE_TAP_MIN_MS, DOUBLE_TAP_MAX_MS, DEFAULT_CONTROL_SETTINGS.doubleTapWindowMs)),
+    tiptoeSpeed: clampRange(Number(r.tiptoeSpeed) || DEFAULT_CONTROL_SETTINGS.tiptoeSpeed,
+      TIPTOE_MIN, TIPTOE_MAX, DEFAULT_CONTROL_SETTINGS.tiptoeSpeed),
+  };
+}
+
+const CONTROL_STORAGE_KEY = 'netinfantry.controlSettings';
+
+export function loadControlSettings(storage: Storage = window.localStorage): ControlSettings {
+  try {
+    const raw = storage.getItem(CONTROL_STORAGE_KEY);
+    if (raw) return sanitizeControlSettings(JSON.parse(raw) as unknown);
+  } catch {
+    // corrupted/blocked storage → defaults
+  }
+  return { ...DEFAULT_CONTROL_SETTINGS };
+}
+
+export function saveControlSettings(settings: ControlSettings, storage: Storage = window.localStorage): void {
+  try {
+    storage.setItem(CONTROL_STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    // storage full/blocked — settings stay session-only
+  }
+}
+
 /** Friendly display label for a KeyboardEvent.code (e.g. 'KeyW' → 'W'). */
 export function keyLabel(code: string): string {
   if (code.startsWith('Arrow')) return { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' }[code] ?? code;
