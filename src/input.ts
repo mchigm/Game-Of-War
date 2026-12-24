@@ -1,3 +1,5 @@
+import type { Keybindings } from "./settings.ts";
+
 export interface MoveState {
   x: number;
   z: number;
@@ -18,8 +20,11 @@ export interface ViewState {
  * keys drive the view (up = look up, down = look down, left = look left,
  * right = look right); holding `E` with Left/Right arrows leans the view
  * instead of turning it. `V` toggles the 1st/3rd-person camera.
+ *
+ * All keys are looked up live through `getKeymap()` (rebindable in Settings →
+ * Keybinds); rebinding takes effect immediately.
  */
-export function bindInput(opts: { onToggle(): void }): {
+export function bindInput(opts: { onToggle(): void; getKeymap(): Keybindings }): {
   move(): MoveState;
   view(): ViewState;
   dispose(): void;
@@ -27,7 +32,7 @@ export function bindInput(opts: { onToggle(): void }): {
   const keys = new Map<string, number>();
 
   const down = (e: KeyboardEvent): void => {
-    if (e.code === 'KeyV' && !e.repeat) opts.onToggle();
+    if (e.code === opts.getKeymap().camera && !e.repeat) opts.onToggle();
     if (!e.repeat) keys.set(e.code, 1);
   };
   const up = (e: KeyboardEvent): void => {
@@ -40,31 +45,36 @@ export function bindInput(opts: { onToggle(): void }): {
   window.addEventListener('keyup', up);
   window.addEventListener('blur', onBlur);
 
-  function move(): MoveState {
-    // A = strafe LEFT (+1 → the sim moves −X, which is screen-left), D = RIGHT.
-    const x = (keys.has('KeyA') ? 1 : 0) - (keys.has('KeyD') ? 1 : 0);
-    const z = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
+  function held(code: string): boolean {
+    return keys.has(code);
+  }
 
-    return {
-      x,
-      z,
-      sprint: keys.has('ShiftLeft') || keys.has('ShiftRight'),
-    };
+  function move(): MoveState {
+    const km = opts.getKeymap();
+    // A = strafe LEFT (+1 → the sim moves −X, which is screen-left), D = RIGHT.
+    const x = (held(km.left) ? 1 : 0) - (held(km.right) ? 1 : 0);
+    const z = (held(km.forward) ? 1 : 0) - (held(km.back) ? 1 : 0);
+    // Either shift works when the sprint key is a shift; otherwise the bound key.
+    const sprint = held(km.sprint) ||
+      (km.sprint.startsWith('Shift') && (held('ShiftLeft') || held('ShiftRight')));
+
+    return { x, z, sprint };
   }
 
   function view(): ViewState {
-    const leaning = keys.has('KeyE');
+    const km = opts.getKeymap();
+    const leaning = held(km.lean);
 
-    // Plain arrows turn the view; with E held, Left/Right lean instead.
-    const turnLeft = !leaning && keys.has('ArrowLeft') ? 1 : 0;
-    const turnRight = !leaning && keys.has('ArrowRight') ? 1 : 0;
-    const lookUp = !leaning && keys.has('ArrowUp') ? 1 : 0;
-    const lookDown = !leaning && keys.has('ArrowDown') ? 1 : 0;
+    // Plain look keys turn the view; with lean held, Left/Right lean instead.
+    const turnLeft = !leaning && held(km.lookLeft) ? 1 : 0;
+    const turnRight = !leaning && held(km.lookRight) ? 1 : 0;
+    const lookUp = !leaning && held(km.lookUp) ? 1 : 0;
+    const lookDown = !leaning && held(km.lookDown) ? 1 : 0;
 
     let leanRight = 0;
     if (leaning) {
-      if (keys.has('ArrowRight')) leanRight = 1;
-      else if (keys.has('ArrowLeft')) leanRight = -1;
+      if (held(km.lookRight)) leanRight = 1;
+      else if (held(km.lookLeft)) leanRight = -1;
     }
 
     return {

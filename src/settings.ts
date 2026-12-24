@@ -139,3 +139,118 @@ export function saveMovementSettings(settings: MovementSettings, storage: Storag
     // storage full/blocked — settings stay session-only
   }
 }
+
+// ---------------------------------------------------------------------------
+// Keybindings — keyboard actions stored as KeyboardEvent.code values
+// (e.g. 'KeyW', 'ArrowUp', 'ShiftLeft'). Rebinding is done in Settings →
+// Keybinds; the input layer reads the map live on every key event.
+// ---------------------------------------------------------------------------
+
+export interface Keybindings {
+  forward: string;
+  back: string;
+  left: string;
+  right: string;
+  sprint: string;
+  lookUp: string;
+  lookDown: string;
+  lookLeft: string;
+  lookRight: string;
+  lean: string;
+  camera: string;
+}
+
+export const KEYBIND_ACTIONS = [
+  'forward', 'back', 'left', 'right', 'sprint',
+  'lookUp', 'lookDown', 'lookLeft', 'lookRight', 'lean', 'camera',
+] as const;
+
+export const DEFAULT_KEYBINDINGS: Keybindings = {
+  forward: 'KeyW',
+  back: 'KeyS',
+  left: 'KeyA',
+  right: 'KeyD',
+  sprint: 'ShiftLeft',
+  lookUp: 'ArrowUp',
+  lookDown: 'ArrowDown',
+  lookLeft: 'ArrowLeft',
+  lookRight: 'ArrowRight',
+  lean: 'KeyE',
+  camera: 'KeyV',
+};
+
+export function sanitizeKeybindings(raw: unknown): Keybindings {
+  const r = (raw ?? {}) as Partial<Keybindings>;
+  const out = { ...DEFAULT_KEYBINDINGS };
+  for (const action of KEYBIND_ACTIONS) {
+    const v = r[action];
+    if (typeof v === 'string' && v.length > 0) out[action] = v;
+  }
+  return out;
+}
+
+const KEYBIND_STORAGE_KEY = 'netinfantry.keybindings';
+
+export function loadKeybindings(storage: Storage = window.localStorage): Keybindings {
+  try {
+    const raw = storage.getItem(KEYBIND_STORAGE_KEY);
+    if (raw) return sanitizeKeybindings(JSON.parse(raw) as unknown);
+  } catch {
+    // corrupted/blocked storage → defaults
+  }
+  return { ...DEFAULT_KEYBINDINGS };
+}
+
+export function saveKeybindings(bindings: Keybindings, storage: Storage = window.localStorage): void {
+  try {
+    storage.setItem(KEYBIND_STORAGE_KEY, JSON.stringify(bindings));
+  } catch {
+    // storage full/blocked — settings stay session-only
+  }
+}
+
+/** Friendly display label for a KeyboardEvent.code (e.g. 'KeyW' → 'W'). */
+export function keyLabel(code: string): string {
+  if (code.startsWith('Arrow')) return { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' }[code] ?? code;
+  if (code === 'ShiftLeft' || code === 'ShiftRight') return 'Shift';
+  if (code === 'Space') return 'Space';
+  if (code === 'Escape') return 'Esc';
+  if (code.startsWith('Key')) return code.slice(3);
+  return code;
+}
+
+// ---------------------------------------------------------------------------
+// Integrated-menu settings (default tab shown on every open).
+// ---------------------------------------------------------------------------
+
+export interface ImSettings {
+  /** IM_TABS id to activate whenever the menu opens (default 'home'). */
+  defaultTab: string;
+}
+
+export const DEFAULT_IM_SETTINGS: ImSettings = { defaultTab: 'home' };
+
+export function sanitizeImSettings(raw: unknown): ImSettings {
+  const r = (raw ?? {}) as Partial<ImSettings>;
+  return { defaultTab: typeof r.defaultTab === 'string' && r.defaultTab ? r.defaultTab : 'home' };
+}
+
+const IM_STORAGE_KEY = 'netinfantry.imSettings';
+
+export function loadImSettings(storage: Storage = window.localStorage): ImSettings {
+  try {
+    const raw = storage.getItem(IM_STORAGE_KEY);
+    if (raw) return sanitizeImSettings(JSON.parse(raw) as unknown);
+  } catch {
+    // corrupted/blocked storage → defaults
+  }
+  return { ...DEFAULT_IM_SETTINGS };
+}
+
+export function saveImSettings(settings: ImSettings, storage: Storage = window.localStorage): void {
+  try {
+    storage.setItem(IM_STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    // storage full/blocked — settings stay session-only
+  }
+}
