@@ -56,6 +56,10 @@ worker (sim.worker.ts)
   `map.json` + optional `generation.txt`; `packGowmap`/`unpackGowmap`/`validateGowmap`
   (dims ≤ 32768², per-entry ≤ 0.5 GB). `pnpm map:pack <id>` packs `design/maps/<id>/`
   → `public/maps/<id>.gowmap`.
+- **Demo map**: `design/maps/demo/` showcases every implemented map feature
+  (`pnpm map:demo` regenerates + packs it; `?map=demo` plays it). Coverage is
+  enforced by `src/sim/demo.test.ts` — new map features must be added to both the
+  generator (`tools/make-demo-map.mjs`) and the test.
 - Protocol (`protocol.ts`): `InitMessage { seed, playerCount?, map? }`, `InputMessage { playerId, input }`,
   `SnapshotMessage { tick, score, scores, entities }`.
 - Gameplay constants come from `design/tuning.json` (shared with Pyxel — see 03).

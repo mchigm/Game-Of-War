@@ -86,6 +86,9 @@ export class World {
     for (let i = 0; i < playerCount; i++) {
       this.spawnPlayer(i, playerCount);
     }
+    // Player entities occupy ids 0..playerCount-1; enemies/items must start
+    // after them or they would overwrite player entities in the id-keyed map.
+    this.nextId = playerCount;
 
     const enemyCount = config.enemyCount ?? DEFAULT_ENEMY_COUNT;
     for (let i = 0; i < enemyCount; i++) {

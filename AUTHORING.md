@@ -103,6 +103,14 @@ runs only via `pnpm assets`).
 
 ## Maps (`.gowmap`)
 
+- **Demo map** (`pnpm map:demo`): `design/maps/demo/` is the feature showcase — it
+  must demonstrate *every* implemented map feature (all four tile kinds, per-slot
+  player spawns, enemy/item spawns, cellSize, seed, the full manifest surface,
+  `generation.txt`). It is authored in `tools/make-demo-map.mjs` (ASCII rows +
+  validated spawn cells); `src/sim/demo.test.ts` enforces coverage and fails when
+  the map falls behind — when you add a map feature, extend both, then
+  `pnpm map:demo`. Play it with `?map=demo`.
+
 A map is authored as a folder under `design/maps/<id>/` with three files, then packed:
 
 | File | Purpose |
