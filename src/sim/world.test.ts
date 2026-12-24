@@ -15,6 +15,18 @@ describe('World', () => {
     expect(a.snapshot()).toEqual(b.snapshot());
   });
 
+  it('never overwrites player entities with enemy/item ids', () => {
+    // Players occupy ids 0..playerCount-1; enemy/item ids must start after them
+    // (regression: enemies used to start at id 1 and clobber player slot 1).
+    const w = new World({ seed: 7, playerCount: 4, enemyCount: 3, itemCount: 5 });
+    const snap = w.snapshot();
+    const ids = new Set(snap.map((e) => e.id));
+    expect(ids.size).toBe(snap.length);
+    expect(snap.filter((e) => e.kind === 'player')).toHaveLength(4);
+    expect(snap.filter((e) => e.kind === 'enemy')).toHaveLength(3);
+    expect(snap.filter((e) => e.kind === 'item')).toHaveLength(5);
+  });
+
   it('moves the player forward on forward input', () => {
     const w = new World({ seed: 1, enemyCount: 0, itemCount: 0 });
     const startZ = w.snapshot().find((e) => e.id === 0)?.z ?? 0;

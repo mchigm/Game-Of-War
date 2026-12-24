@@ -2,16 +2,35 @@
   "format": "gowmap",
   "version": 1,
   "id": "demo",
-  "name": "Demo Plaza",
+  "name": "Feature Demo Map",
+  "createdAt": "2026-12-25",
+  "author": "NetInfantry team",
   "generation": {
     "seed": 42,
-    "width": 14,
-    "height": 14,
-    "slices": 1
+    "width": 16,
+    "height": 16,
+    "cellSize": 1,
+    "slices": 1,
+    "waterLevel": 0.2,
+    "wallDensity": 0.25,
+    "coverDensity": 0.1,
+    "playerSpawns": 4,
+    "enemySpawns": 4,
+    "itemSpawns": 6
   },
   "packs": {
     "modelpacks": [],
     "resourcepacks": [],
     "behaviorpacks": []
+  },
+  "extensions": {
+    "features": [
+      "tiles",
+      "spawns",
+      "cover",
+      "water",
+      "seed",
+      "cellSize"
+    ]
   }
 }

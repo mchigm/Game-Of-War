@@ -13,6 +13,7 @@
     "test:watch": "vitest",
     "assets": "node tools/assets.mjs",
     "map:pack": "node tools/map-pack.mjs",
+    "map:demo": "node tools/make-demo-map.mjs && node tools/map-pack.mjs demo",
     "map:edit": "conda run -n netinfantry-pyxel python pyxel-prototype/main.py",
     "pyxel:edit": "conda run -n netinfantry-pyxel pyxel edit assets-src/pyxel/netinfantry.pyxres",
     "deploy": "wrangler pages deploy dist",
