@@ -304,7 +304,7 @@ function updateHud(): void {
     `score ${curr?.score ?? 0} | ` +
     `${keyLabel(keybindings.forward)}${keyLabel(keybindings.back)}${keyLabel(keybindings.left)}${keyLabel(keybindings.right)} move · ` +
     `${keyLabel(keybindings.lookLeft)}${keyLabel(keybindings.lookRight)}${keyLabel(keybindings.lookUp)}${keyLabel(keybindings.lookDown)} look · ` +
-    `${keyLabel(keybindings.lean)}+${keyLabel(keybindings.lookLeft)}/${keyLabel(keybindings.lookRight)} lean · ` +
+    `${keyLabel(keybindings.lean)}+${keyLabel(keybindings.lookLeft)}${keyLabel(keybindings.lookRight)}${keyLabel(keybindings.lookUp)}${keyLabel(keybindings.lookDown)} lean · ` +
     `${keyLabel(keybindings.sprint)} sprint · ${keyLabel(keybindings.camera)} camera · M mute`;
 }
 
@@ -669,6 +669,7 @@ function frame(now: number): void {
       camera.addPitch(v.lookUp * rate * (viewSettings.invertY ? -1 : 1) * dtSec);
     }
     camera.setLean(lerp(camera.lean, v.leanRight, Math.min(1, dtSec * 10)));
+    camera.setLeanY(lerp(camera.leanY, v.leanUp, Math.min(1, dtSec * 10)));
   }
 
   // Movement input flows even while the menu is open (walk in the dark).
