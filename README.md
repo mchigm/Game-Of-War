@@ -2,6 +2,8 @@
 
 Browser-only, peer-to-peer real-time infantry game. **Enter a URL and play** — no accounts, no backend, no developer cost. All simulation, rendering, storage, and networking run on player devices.
 
+**Docs:** [`docs/manual/`](docs/manual/) (developer manual) · [`AUTHORING.md`](AUTHORING.md) (asset creation) · [`AGENTS.md`](AGENTS.md) (agent rules).
+
 ## Status
 
 P0–P5 implemented and unit-verified (57 tests), plus the asset pipeline and ship milestones:

@@ -1,0 +1,133 @@
+# 02 — Architecture
+
+## The runtime loop
+
+```
+requestAnimationFrame
+  └─ frame(now)
+       ├─ send input @30 Hz ──────────► worker.postMessage({type:'input', playerId, input})
+       ├─ interpolate prev/curr snapshots (buildEntities)
+       ├─ renderer.render({ camera: camera.poseFor(playerPos()), entities })
+       ├─ updateHud()  +  updateDiag() (1 s)
+       └─ requestAnimationFrame(frame)
+
+worker (sim.worker.ts)
+  ├─ setInterval(TICK_MS)  →  World.step(inputs)  →  postMessage(snapshot)
+  └─ main receives snapshot → applySnapshot (store prev/curr + timestamps)
+```
+
+- **The main thread never mutates sim state** — it only interpolates between the
+  last two snapshots and renders. All state changes happen in the worker.
+- `TICK_MS = 1000/30` (30 Hz). Input is sent at the same rate.
+
+## Mode state machine
+
+`main.ts` has `mode: 'local' | 'host' | 'client'`:
+
+| Mode | Snapshot source | Input sink |
+|---|---|---|
+| `local` (default) | own worker (`playerCount: 1`) | own worker (`playerId: 0`) |
+| `host` | own worker (`playerCount: 10`) + `session.broadcastSnapshot` | own worker + peer inputs routed to worker |
+| `client` | `session.onSnapshot` (from host) | `session.sendInput(selfPlayerId, …)` |
+
+- `selfPlayerId` is the slot the host assigned (`assign` message); `-1` = spectator.
+- URL shortcuts: `#host` creates a room, `#join=CODE` joins one (also via `hashchange`).
+
+## Simulation (`src/sim`, `src/workers`)
+
+- `TickClock` — fixed-step accumulator (pure, tested).
+- `World` — pure deterministic rules, advanced exactly one tick per `step()`:
+  - player movement: `forward = +Z`, `screen-right = -X` at yaw 0 (matches the
+    renderer; the A/D convention was deliberately fixed to `vx = moveZ·sin − moveX·cos`).
+  - enemies: random-walk AI (re-aims on a timer or at bounds).
+  - pickups: any player within `PICKUP_RADIUS` scores; the item respawns (new id).
+  - bounds clamped to `±BOUNDS`; per-player scores via `scores` map.
+- Determinism: seeded `mulberry32` (`src/core/rng.ts`); same seed → identical snapshot.
+- Protocol (`protocol.ts`): `InitMessage { seed, playerCount? }`, `InputMessage { playerId, input }`,
+  `SnapshotMessage { tick, score, scores, entities }`.
+- Gameplay constants come from `design/tuning.json` (shared with Pyxel — see 03).
+
+## Rendering (`src/render`)
+
+- `Renderer` interface: `{ backend, resize, render(frame), dispose }`.
+- `babylon-scene.ts` — the only active renderer:
+  - engine factory: `WebGPUEngine` → fall back to `new Engine(canvas)` (WebGL2).
+  - `UniversalCamera` positioned/targeted from `CameraPose` each frame (1st/3rd person).
+  - hemisphere + directional light, ground.
+  - loads each `MODEL_ASSETS[kind].file` once via `SceneLoader.ImportMeshAsync`, plays
+    animation groups looped; per-entity nodes are cloned from the loaded root, positioned/
+    rotated/scaled each frame, and **disposed when they leave the frame** (picked items).
+  - a code-side "bob" on entity id 0 stands in for real animation (replaced by authored
+    glTF animation in M2).
+- `Camera` (`camera.ts`): yaw/pitch, `poseFor(playerPos)` → eye/target/fov; toggle `V`.
+- **Superseded but kept**: `webgpu.ts`, `webgl2.ts`, `math.ts` (the original custom
+  renderer + matrix/cube code). Not imported by `main.ts`; `math.test.ts` still covers the
+  matrix math.
+- Auto-quality: a frame-time EMA (`frameEma`) scales `deviceRatio()` (→ `qualityScale`
+  1 → 0.5) when slow and recovers when fast.
+
+## Input (`src/input.ts`)
+
+- Keys tracked in a `Map<code, pressOrder>`; **last-pressed wins** for opposite keys
+  (A/D, W/S) — pressing both doesn't cancel to a stop.
+- Pointer-lock mouse look (axes negated so right = turn right, up = look up).
+- `blur` clears held keys (no stuck movement on alt-tab).
+- Keys: WASD/arrows move, Shift sprint, `V` camera, `I` diagnostics, `M` mute.
+
+## Storage & identity (`src/storage`)
+
+- **Identity**: ECDSA P-256, non-extractable, stored in IndexedDB. `fingerprint` = SHA-256
+  of the canonical public key. A separate AES-GCM **backup key** is also persisted.
+- **Events**: `SignedEvent { seq, prevHash, ts, type, payload, sig }`; `createEvent` signs
+  canonical bytes; `verifyChain` checks signatures + hash links + contiguous `seq`.
+- **Layers** (`layers.ts`): `private` / `friend-history` / `global-resource` framing via
+  `p:` / `fh:` / `g:` event-type prefixes.
+- **Save export/import** (`save.ts`): self-verifying — the export embeds the public JWK,
+  so it verifies on any device; tampered logs are rejected.
+- **DB** (`db.ts`): minimal IndexedDB key/value wrapper. **BlobRepo** (`repo.ts`):
+  content-addressed (SHA-256) files over OPFS.
+- **StorageService** (`storage.ts`): init, `appendPrivate`, `verifyPrivateChain`,
+  `putBlob/getBlob`, `status`, `exportPrivate/importPrivate`, `privateSaveBytes`,
+  `friendLogs` (a `LogStore` over the `fh:` prefix).
+- **Backups** (`backup.ts`): AES-256-GCM; decrypt with the wrong key / tampered data → `null`.
+- **Sync** (`sync.ts`): anti-entropy — `headOf`, `planSync` (send missing tail / request /
+  deterministic fork resolution), `applyRemoteEntries` (verify + merge).
+- **Retention** (`retention.ts`): `shouldReplicate` (Wi-Fi/charging gate) + `retentionWindow`.
+- Type gotcha: byte arrays are `Bytes = Uint8Array<ArrayBuffer>` (WebCrypto rejects
+  `Uint8Array<ArrayBufferLike>` under the strict typed-array generics).
+
+## Networking (`src/net`)
+
+- **Session** (`session.ts`): Trystero `joinRoom({ appId, password: code, rtcConfig (STUN),
+  turnConfig }, 'p2-match')`. Actions: `input`, `snapshot`, `assign`, `hello`
+  (public-key exchange), `repl` (replication), `gossip`. Host election = smallest peer id,
+  recomputed on peer join/leave → `onHostChange`.
+- **Wire messages** (`messages.ts`, `transport.ts`): `NetInput`/`NetSnapshot`/`NetAssign`,
+  `ReplicationMessage`, `GossipMessage`, `HelloMessage`.
+- **Replication** (`replication.ts`): `ReplicationEngine` — head exchange, send/request/
+  entries, encrypted-backup pin/restore, `maxEntriesPerSync` bandwidth cap, per-`logId`
+  `verifyLog`, and a `guard` (battery/Wi-Fi).
+- **Bindings** (`bindings.ts`): `createPeerBindings` glues the engine + `GossipPeer` over
+  the transports; `resolveKey` (fed by `hello`) verifies ops/logs; `announce` = send heads
+  + gossip summary + pin own private backup.
+- **Config** (`config.ts`): `NET_CONFIG` — free `stun:stun.cloudflare.com`; `turnServers`
+  empty unless a free-quota TURN deployment exists. `network.ts` reads Network/Battery APIs
+  (no telemetry) → `createReplicationGuard`.
+- **Host/client wiring** (in `main.ts`): slot assignment (`nextSlot`), spectator `-1`,
+  announce on peer join + every 10 s, `recordGlobalPickup` (signed `inc` CRDT op), host
+  migration (MVP: re-init a fresh world + reassign slots).
+- **Known limits**: live two-browser WebRTC is only validatable on a network with reachable
+  Nostr relays; host migration does not hand off authoritative state.
+
+## Global world (`src/world`)
+
+- **CRDT** (`crdt.ts`): signed ops (`set`/`inc`/`add`/`remove`) over LWW-register,
+  G-counter, and observe-remove set; `applyOps` dedups by id and sorts by
+  (lamport, owner, seq) so state converges regardless of arrival order.
+- **Sectors** (`sector.ts`): `sectorIdFor(x, z, size)`, `sectorsNear` (nearby-shard sync).
+- **Gossip** (`gossip.ts`): `WorldGossip` (per-sector op store + per-owner seq vectors),
+  `diffSummaries` (what to pull/push), `GossipPeer`, `MemoryGossipTransport`,
+  `worldToBytes`/`worldFromBytes`, `mergeWorld`.
+- **Anchor** (`anchor.ts`): `SnapshotSeed` interface, `MemorySnapshotSeed`, `Anchor`
+  (periodic `persist` + `restoreFromSeed`). Production seed = `infra/seed-worker.ts`
+  (Cloudflare Worker + SQLite Durable Object; a separate deployable, not in the app tsconfig).
