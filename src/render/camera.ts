@@ -13,6 +13,8 @@ export class Camera {
   pitch = -0.25;
   dist = 8;
   height = 3;
+  /** View lean: -1 = lean left, +1 = lean right (screen-space). */
+  lean = 0;
 
   addYaw(delta: number): void {
     this.yaw += delta;
@@ -22,14 +24,26 @@ export class Camera {
     this.pitch = clamp(this.pitch + delta, -1.5, 1.5);
   }
 
+  setLean(lean: number): void {
+    this.lean = clamp(lean, -1, 1);
+  }
+
   toggleMode(): void {
     this.mode = this.mode === 'third' ? 'first' : 'third';
   }
 
   poseFor(player: [number, number, number]): CameraPose {
     const f = this.forward();
+    // Screen-right at yaw 0 is -X (matches the sim convention, `src/sim/world.ts`).
+    const rx = -Math.cos(this.yaw);
+    const rz = Math.sin(this.yaw);
+    const lean = this.lean;
     if (this.mode === 'first') {
-      const eye: [number, number, number] = [player[0], player[1] + 1.6, player[2]];
+      const eye: [number, number, number] = [
+        player[0] + rx * 0.4 * lean,
+        player[1] + 1.6,
+        player[2] + rz * 0.4 * lean,
+      ];
       return {
         eye,
         target: [eye[0] + f[0], eye[1] + f[1], eye[2] + f[2]],
@@ -37,11 +51,15 @@ export class Camera {
       };
     }
     const eye: [number, number, number] = [
-      player[0] - f[0] * this.dist,
+      player[0] - f[0] * this.dist + rx * 1.2 * lean,
       player[1] + this.height,
-      player[2] - f[2] * this.dist,
+      player[2] - f[2] * this.dist + rz * 1.2 * lean,
     ];
-    return { eye, target: [player[0], player[1] + 1.2, player[2]], fovYRad: toRad(60) };
+    return {
+      eye,
+      target: [player[0] + rx * 0.6 * lean, player[1] + 1.2, player[2] + rz * 0.6 * lean],
+      fovYRad: toRad(60),
+    };
   }
 
   /** Unit forward vector (matches sim convention: +Z at yaw 0). */

@@ -48,7 +48,7 @@ src/            TypeScript app (see 02-architecture)
   workers/        sim Web Worker shell
   render/         Renderer interface + Babylon scene + camera
   audio/          Web Audio manager
-  input/          keyboard/mouse
+  input/          keyboard-only (WASD move, arrows look, E+←/→ lean)
   storage/        identity, signed logs, IndexedDB/OPFS, backups, sync
   net/            Trystero session, election, replication, bindings
   world/          CRDT, sector sharding, gossip, anchors

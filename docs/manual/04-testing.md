@@ -34,7 +34,7 @@
 
 ## What is NOT unit-tested (browser-only, manually checked)
 
-- WebGPU/WebGL2 rendering, Babylon scene, camera feel, input (keyboard/mouse/pointer-lock).
+- WebGPU/WebGL2 rendering, Babylon scene, camera feel, input (keyboard: WASD move, arrows look, E+←/→ lean).
 - IndexedDB / OPFS persistence, `navigator.storage.persist()`, service worker caching.
 - Web Audio playback (needs a user gesture + audio device).
 - Real WebRTC/Nostr P2P (blocked by relay reachability on some networks).
