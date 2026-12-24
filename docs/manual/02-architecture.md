@@ -48,6 +48,10 @@ worker (sim.worker.ts)
   - pickups: any player within `PICKUP_RADIUS` scores; the item respawns on a walkable cell.
   - bounds from the map half-extents; per-player scores via `scores` map.
 - Determinism: seeded `mulberry32` (`src/core/rng.ts`); same seed → identical snapshot.
+- `src/sim/gen.ts`: deterministic map generator (`generateMap`) — integer-hash value noise
+  (no `Math.sin/cos`) so a future Python port matches; emits a `MapDef`.
+- `mapToBytes`/`mapFromBytes` (`src/sim/map.ts`): compact deterministic binary form of a
+  `MapDef` (the `.gowmap` payload; the ZIP wrapper lands in a later phase).
 - Protocol (`protocol.ts`): `InitMessage { seed, playerCount? }`, `InputMessage { playerId, input }`,
   `SnapshotMessage { tick, score, scores, entities }`.
 - Gameplay constants come from `design/tuning.json` (shared with Pyxel — see 03).

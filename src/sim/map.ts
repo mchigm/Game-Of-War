@@ -182,3 +182,112 @@ export function mapHash(map: MapDef): string {
   for (let i = 0; i < map.tiles.length; i++) mix(map.tiles[i] ?? 0);
   return (h >>> 0).toString(16).padStart(8, '0');
 }
+
+const GOWM_MAGIC = 0x474f574d; // 'GOWM'
+const GOWM_VERSION = 1;
+
+/**
+ * Compact deterministic binary form of a `MapDef` (the payload that will live
+ * inside the `.gowmap` ZIP; the ZIP layer is added later). Tile *ids* only are
+ * serialized — custom tile definitions are reconstructed from `DEFAULT_TILE_DEFS`.
+ */
+export function mapToBytes(map: MapDef): Uint8Array {
+  const enc = new TextEncoder();
+  const id = enc.encode(map.id);
+  const name = enc.encode(map.name);
+  const players = map.spawns?.players ?? [];
+  const enemies = map.spawns?.enemies ?? [];
+  const items = map.spawns?.items ?? [];
+  const spawnBytes = (l: Array<[number, number]>): number => 2 + l.length * 8;
+  const total =
+    4 + 1 + 4 + 4 + 4 + 4 + 2 + id.length + 2 + name.length + map.tiles.length +
+    spawnBytes(players) + spawnBytes(enemies) + spawnBytes(items);
+  const bytes = new Uint8Array(total);
+  const view = new DataView(bytes.buffer);
+  let o = 0;
+  view.setUint32(o, GOWM_MAGIC); o += 4;
+  view.setUint8(o, GOWM_VERSION); o += 1;
+  view.setUint32(o, map.width); o += 4;
+  view.setUint32(o, map.height); o += 4;
+  view.setFloat32(o, map.cellSize); o += 4;
+  view.setInt32(o, map.seed ?? 0); o += 4;
+  view.setUint16(o, id.length); o += 2;
+  bytes.set(id, o); o += id.length;
+  view.setUint16(o, name.length); o += 2;
+  bytes.set(name, o); o += name.length;
+  bytes.set(map.tiles, o); o += map.tiles.length;
+  o = writeSpawns(view, o, players);
+  o = writeSpawns(view, o, enemies);
+  o = writeSpawns(view, o, items);
+  return bytes;
+}
+
+function writeSpawns(view: DataView, o: number, list: Array<[number, number]>): number {
+  view.setUint16(o, list.length); o += 2;
+  for (const [x, z] of list) {
+    view.setFloat32(o, x); o += 4;
+    view.setFloat32(o, z); o += 4;
+  }
+  return o;
+}
+
+/** Parse bytes produced by `mapToBytes`. Throws on bad magic/version or truncation. */
+export function mapFromBytes(bytes: Uint8Array): MapDef {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let o = 0;
+  const need = (n: number): void => {
+    if (o + n > bytes.length) throw new Error('mapFromBytes: truncated input');
+  };
+  need(4);
+  if (view.getUint32(o) !== GOWM_MAGIC) throw new Error('mapFromBytes: bad magic');
+  o += 4;
+  need(1);
+  const version = view.getUint8(o); o += 1;
+  if (version !== GOWM_VERSION) throw new Error(`mapFromBytes: unsupported version ${version}`);
+
+  need(4 + 4 + 4 + 4);
+  const width = view.getUint32(o); o += 4;
+  const height = view.getUint32(o); o += 4;
+  const cellSize = view.getFloat32(o); o += 4;
+  const seed = view.getInt32(o); o += 4;
+
+  need(2);
+  const idLen = view.getUint16(o); o += 2;
+  need(idLen);
+  const id = new TextDecoder().decode(bytes.subarray(o, o + idLen)); o += idLen;
+  need(2);
+  const nameLen = view.getUint16(o); o += 2;
+  need(nameLen);
+  const name = new TextDecoder().decode(bytes.subarray(o, o + nameLen)); o += nameLen;
+
+  need(width * height);
+  const tiles = bytes.slice(o, o + width * height); o += width * height;
+
+  const players = readSpawns(view, o, need); o += 2 + players.length * 8;
+  const enemies = readSpawns(view, o, need); o += 2 + enemies.length * 8;
+  const items = readSpawns(view, o, need); o += 2 + items.length * 8;
+
+  return {
+    id,
+    name,
+    width,
+    height,
+    cellSize,
+    tiles,
+    tileDefs: DEFAULT_TILE_DEFS,
+    spawns: { players, enemies, items },
+    seed,
+  };
+}
+
+function readSpawns(view: DataView, o: number, need: (n: number) => void): Array<[number, number]> {
+  need(2);
+  const n = view.getUint16(o); o += 2;
+  need(n * 8);
+  const out: Array<[number, number]> = [];
+  for (let i = 0; i < n; i++) {
+    out.push([view.getFloat32(o), view.getFloat32(o + 4)]);
+    o += 8;
+  }
+  return out;
+}
