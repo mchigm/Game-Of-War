@@ -46,9 +46,18 @@ export const IM_TABS: ImTab[] = [
   { id: 'action', label: 'Action' },
   { id: 'home', label: 'Home' },
   { id: 'items', label: 'Items' },
-  { id: 'backpack', label: 'Backpack & Cosmetics' },
+  { id: 'cosmetics', label: 'Cosmetics' },
   { id: 'settings', label: 'Settings' },
 ];
+
+/** How long the Inventory pane's backpack button must be held to open the backpack. */
+export const BACKPACK_HOLD_MS = 3000;
+
+/** Press-and-hold progress for the backpack button: 0 → 1 over BACKPACK_HOLD_MS. */
+export function backpackHoldFraction(elapsedMs: number): number {
+  if (!Number.isFinite(elapsedMs) || elapsedMs <= 0) return 0;
+  return Math.min(1, elapsedMs / BACKPACK_HOLD_MS);
+}
 
 const reserved = (feature: string): Partial<Record<string, (tab: ImTab, ctx: ImContext) => void>> => ({
   '*': (tab, ctx) => ctx.status(`${feature} on ${tab.label}: reserved — future feature.`),
