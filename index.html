@@ -38,8 +38,8 @@
       #quit-box { color: #dfe6ee; font: 22px/1.6 system-ui, sans-serif; text-align: center; }
       #quit-box small { color: #9fb0c0; font-size: 14px; }
       #calc { position: fixed; inset: 0; background: rgba(10, 12, 16, 0.55); z-index: 25; display: flex; align-items: center; justify-content: center; }
-      #calc-window { width: min(420px, 94vw); background: #1c2129; border: 1px solid #4a5568; border-radius: 8px; padding: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
-      #calc-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font: 13px system-ui, sans-serif; color: #dfe6ee; }
+      #calc-window { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, 94vw); background: #1c2129; border: 1px solid #4a5568; border-radius: 8px; padding: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
+      #calc-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font: 13px system-ui, sans-serif; color: #dfe6ee; cursor: move; user-select: none; touch-action: none; }
       #calc-modes { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
       #calc-modes button, #calc-close { font: 11px system-ui, sans-serif; padding: 3px 7px; border: 1px solid #4a5568; border-radius: 4px; background: #2d3748; color: #dfe6ee; cursor: pointer; }
       #calc-modes button.active { background: #3b82f6; border-color: #3b82f6; color: #fff; }
@@ -50,6 +50,13 @@
       #calc-buttons { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
       #calc-buttons button { font: 13px ui-monospace, monospace; padding: 7px 2px; border: 1px solid #4a5568; border-radius: 4px; background: #2d3748; color: #dfe6ee; cursor: pointer; }
       #calc-buttons button:hover { border-color: #7fd4a8; }
+      #calc-func { display: flex; flex-direction: column; gap: 3px; margin: 6px 0; padding: 6px; border: 1px solid #4a5568; border-radius: 4px; color: #dfe6ee; font: 12px system-ui, sans-serif; }
+      #calc-func button { text-align: left; font: 12px system-ui, sans-serif; padding: 3px 8px; border: 1px solid transparent; border-radius: 4px; background: #232a33; color: #dfe6ee; cursor: pointer; }
+      #calc-func button.active { background: #3b82f6; border-color: #3b82f6; color: #fff; }
+      #calc-table { margin: 6px 0; padding: 6px; border: 1px solid #4a5568; border-radius: 4px; display: flex; flex-direction: column; gap: 4px; color: #dfe6ee; font: 12px system-ui, sans-serif; }
+      #calc-table input { width: 52px; background: #11151b; border: 1px solid #4a5568; border-radius: 3px; color: #dfe6ee; padding: 2px 4px; font: 12px ui-monospace, monospace; }
+      #calc-table button { font: 12px system-ui, sans-serif; padding: 3px 8px; border: 1px solid #4a5568; border-radius: 4px; background: #2d3748; color: #dfe6ee; cursor: pointer; }
+      #calc-table p { margin: 2px 0; color: #9fb0c0; font-size: 11px; }
       @media (max-width: 640px) {
         #hud { font-size: 14px; left: max(8px, env(safe-area-inset-left)); top: max(8px, env(safe-area-inset-top)); }
         #storage { font-size: 13px; left: max(8px, env(safe-area-inset-left)); top: 44px; }
@@ -94,6 +101,8 @@
           <input id="calc-expr" autocomplete="off" spellcheck="false" />
           <div id="calc-line-result"></div>
         </div>
+        <div id="calc-func" hidden></div>
+        <div id="calc-table" hidden></div>
         <div id="calc-buttons"></div>
       </div>
     </div>

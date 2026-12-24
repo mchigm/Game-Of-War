@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evaluate, evaluateInput, formatValue, preprocess } from './eval.ts';
+import { evaluate, evaluateInput, evaluateWithContext, formatValue, preprocess } from './eval.ts';
 
 const n = (v: unknown): number => (typeof v === 'number' ? v : NaN);
 
@@ -63,5 +63,32 @@ describe('calculator evaluator', () => {
     expect(() => evaluate('1 +')).toThrow();
     expect(() => evaluate('1 / 0')).toThrow('division by zero');
     expect(() => evaluate('bogus(1)')).toThrow('unknown');
+  });
+
+  it('supports Ans, variables a–Z, and user functions', () => {
+    const ctx: { ans?: unknown; vars?: Map<string, unknown> } = {};
+    const vars = new Map<string, unknown>();
+    ctx.vars = vars as Map<string, unknown>;
+
+    // Assignment stores the value; the variable is usable afterwards.
+    expect(n(evaluateWithContext('x = 21', ctx as never).value)).toBe(21);
+    expect(n(evaluateWithContext('x * 2', ctx as never).value)).toBe(42);
+    // Case-sensitive names.
+    expect(n(evaluateWithContext('X = 5', ctx as never).value)).toBe(5);
+    expect(n(evaluateWithContext('X + x', ctx as never).value)).toBe(26);
+
+    // Ans: previous result.
+    ctx.ans = evaluateWithContext('6 * 7', ctx as never).value;
+    expect(n(evaluateWithContext('Ans + 1', ctx as never).value)).toBe(43);
+
+    // Function definition (lambda-style) and call.
+    evaluateWithContext('f(z) = z^2 + 1', ctx as never);
+    expect(n(evaluateWithContext('f(3)', ctx as never).value)).toBe(10);
+  });
+
+  it('computes population (stddev) and sample (sstd) standard deviation', () => {
+    // Classic example {2,4,4,4,5,5,7,9}: mean 5, population σ = 2, sample s ≈ 2.138.
+    expect(n(evaluate('stddev({2, 4, 4, 4, 5, 5, 7, 9})'))).toBeCloseTo(2, 9);
+    expect(n(evaluate('sstd({2, 4, 4, 4, 5, 5, 7, 9})'))).toBeCloseTo(2.1380899, 5);
   });
 });

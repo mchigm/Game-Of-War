@@ -20,6 +20,24 @@ export interface Complex {
 
 export type CalcValue = number | Complex | number[];
 
+/** A user-defined function: f(x, y) = <body> (lambda-style assignment). */
+export interface FuncDef {
+  __func: true;
+  params: string[];
+  body: string;
+}
+
+export interface CalcContext {
+  /** Previous result (Ans). */
+  ans?: CalcValue;
+  /** User variables a–Z → values or function definitions. */
+  vars?: Map<string, CalcValue | FuncDef>;
+}
+
+export function isFuncDef(v: CalcValue | FuncDef | undefined): v is FuncDef {
+  return typeof v === 'object' && v !== null && !Array.isArray(v) && (v as FuncDef).__func === true;
+}
+
 type Token =
   | { kind: 'num'; value: number }
   | { kind: 'id'; name: string }
@@ -87,6 +105,7 @@ const FUNCS = new Set([
   'ln', 'log', 'log10', 'sqrt', 'cbrt', 'abs', 'exp', 'floor', 'ceil', 'round',
   'sign', 'min', 'max', 'mod', 'gcd', 'lcm', 're', 'im', 'arg', 'conj',
   'sum', 'product', 'length', 'mean', 'median', 'mode', 'variance', 'stddev',
+  'sstd',
 ]);
 
 function tokenize(src: string): Token[] {
@@ -109,10 +128,12 @@ function tokenize(src: string): Token[] {
     if (/[a-zA-Z_]/.test(c)) {
       let j = i;
       while (j < src.length && /[a-zA-Z_]/.test(src[j]!)) j++;
-      const name = src.slice(i, j).toLowerCase();
+      const raw = src.slice(i, j);
+      // Preserve case for user variables (a–Z); builtins match case-insensitively.
+      const name = raw.toLowerCase();
       // Logical operators are infix: keep them as op tokens.
       if (name === 'and' || name === 'or' || name === 'xor') tokens.push({ kind: 'op', op: name });
-      else tokens.push({ kind: 'id', name });
+      else tokens.push({ kind: 'id', name: raw });
       i = j;
       continue;
     }
@@ -152,7 +173,7 @@ function insertImplicitMul(tokens: Token[]): Token[] {
 
 class Parser {
   private pos = 0;
-  constructor(private readonly tokens: Token[]) {}
+  constructor(private readonly tokens: Token[], private readonly ctx?: CalcContext) {}
 
   parse(): CalcValue {
     const v = this.or();
@@ -259,17 +280,55 @@ class Parser {
     if (t.kind === 'lp') { const v = this.or(); this.expect('rp'); return v; }
     if (t.kind === 'lb') return this.listBody();
     if (t.kind === 'id') {
-      if (t.name === 'pi') return Math.PI;
-      if (t.name === 'e') return Math.E;
-      if (t.name === 'tau') return Math.PI * 2;
-      if (t.name === 'i') return { re: 0, im: 1 };
-      if (t.name === 'true') return 1;
-      if (t.name === 'false') return 0;
-      if (t.name === 'not') return bool(!this.truthy(this.unary()));
-      if (FUNCS.has(t.name) || this.peek()?.kind === 'lp') return this.call(t.name);
+      const lname = t.name.toLowerCase();
+      if (lname === 'ans') {
+        if (this.ctx?.ans !== undefined) return this.ctx.ans;
+        throw new Error('Ans is empty — evaluate something first');
+      }
+      // User variables (a–Z, case-sensitive) — values or function definitions.
+      const stored = this.ctx?.vars?.get(t.name);
+      if (stored !== undefined) {
+        if (isFuncDef(stored)) {
+          if (this.peek()?.kind === 'lp') return this.callUserFunc(stored);
+          throw new Error(`"${t.name}" is a function — call it as ${t.name}(…)`);
+        }
+        return stored;
+      }
+      if (lname === 'pi') return Math.PI;
+      if (lname === 'e') return Math.E;
+      if (lname === 'tau') return Math.PI * 2;
+      if (lname === 'i') return { re: 0, im: 1 };
+      if (lname === 'true') return 1;
+      if (lname === 'false') return 0;
+      if (lname === 'not') return bool(!this.truthy(this.unary()));
+      if (FUNCS.has(lname) || this.peek()?.kind === 'lp') return this.call(lname, t.name);
       throw new Error(`unknown name "${t.name}"`);
     }
     throw new Error('unexpected token');
+  }
+  private callUserFunc(fn: FuncDef): CalcValue {
+    this.next(); // consume '('
+    return this.applyUserFunc(fn, this.parseArgs());
+  }
+  private parseArgs(): CalcValue[] {
+    const args: CalcValue[] = [];
+    if (this.peek()?.kind !== 'rp') {
+      for (;;) {
+        args.push(this.or());
+        const t = this.next();
+        if (t?.kind === 'rp') break;
+        if (t?.kind !== 'comma') throw new Error('expected "," or ")"');
+      }
+    } else this.next();
+    return args;
+  }
+  private applyUserFunc(fn: FuncDef, args: CalcValue[]): CalcValue {
+    if (args.length !== fn.params.length) {
+      throw new Error(`"${fn.params.join(',')}" expects ${fn.params.length} argument(s), got ${args.length}`);
+    }
+    const local = new Map(this.ctx?.vars);
+    fn.params.forEach((p, i) => local.set(p, args[i]!));
+    return evaluate(fn.body, { ...this.ctx, vars: local });
   }
   private listBody(): CalcValue {
     const items: number[] = [];
@@ -281,20 +340,17 @@ class Parser {
       if (t?.kind !== 'comma') throw new Error('expected "," or "}"');
     }
   }
-  private call(name: string): CalcValue {
+  private call(name: string, rawName: string): CalcValue {
+    const lname = name.toLowerCase();
     const args: CalcValue[] = [];
     if (this.peek()?.kind === 'lp') {
       this.next();
-      if (this.peek()?.kind !== 'rp') {
-        for (;;) {
-          args.push(this.or());
-          const t = this.next();
-          if (t?.kind === 'rp') break;
-          if (t?.kind !== 'comma') throw new Error('expected "," or ")"');
-        }
-      } else this.next();
+      args.push(...this.parseArgs());
     }
-    return applyFunction(name, args);
+    // Case-sensitive user function overrides a same-named builtin.
+    const stored = this.ctx?.vars?.get(rawName);
+    if (isFuncDef(stored)) return this.applyUserFunc(stored, args);
+    return applyFunction(lname, args);
   }
   private expect(kind: Token['kind']): void {
     const t = this.next();
@@ -304,11 +360,41 @@ class Parser {
 }
 
 /** Evaluate an expression string (after preprocess). */
-export function evaluate(expression: string): CalcValue {
-  return new Parser(tokenize(expression)).parse();
+export function evaluate(expression: string, ctx?: CalcContext): CalcValue {
+  return new Parser(tokenize(expression), ctx).parse();
 }
 
-/** Evaluate with Wolfram/LaTeX preprocessing. */
+export interface EvalResult {
+  value: CalcValue;
+  /** Extra note for the display (e.g. "defined f(x)"). */
+  note?: string;
+}
+
+const ASSIGN_RE = /^([a-zA-Z][a-zA-Z0-9]*)\s*=\s*(.+)$/;
+const FUNC_DEF_RE = /^([a-zA-Z][a-zA-Z0-9]*)\s*\(([^)]*)\)\s*=\s*(.+)$/;
+
+/** Evaluate with context: Ans, variables a–Z, assignments and function defs. */
+export function evaluateWithContext(input: string, ctx: CalcContext = {}): EvalResult {
+  const p = preprocess(input).trim();
+  const fn = FUNC_DEF_RE.exec(p);
+  if (fn && ctx.vars) {
+    const name = fn[1]!;
+    const params = fn[2]!.split(',').map((s) => s.trim()).filter(Boolean);
+    if (params.length === 0) throw new Error('function needs at least one parameter');
+    ctx.vars.set(name, { __func: true, params, body: preprocess(fn[3]!) });
+    return { value: 1, note: `defined ${name}(${params.join(', ')})` };
+  }
+  const asg = ASSIGN_RE.exec(p);
+  if (asg && ctx.vars) {
+    const name = asg[1]!;
+    const value = evaluate(asg[2]!, ctx);
+    ctx.vars.set(name, value);
+    return { value, note: `stored ${name}` };
+  }
+  return { value: evaluate(p, ctx) };
+}
+
+/** Evaluate with Wolfram/LaTeX preprocessing (stateless). */
 export function evaluateInput(input: string): CalcValue {
   return evaluate(preprocess(input));
 }
@@ -478,6 +564,11 @@ function applyFunction(name: string, args: CalcValue[]): CalcValue {
     case 'mode': return listFn((xs) => { const counts = new Map<number, number>(); for (const x of xs) counts.set(x, (counts.get(x) ?? 0) + 1); let best = xs[0]!; let n = 0; for (const [k, c] of counts) if (c > n) { best = k; n = c; } return best; });
     case 'variance': return listFn((xs) => { const m = xs.reduce((a, b) => a + b, 0) / xs.length; return xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length; });
     case 'stddev': return listFn((xs) => { const m = xs.reduce((a, b) => a + b, 0) / xs.length; return Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length); });
+    case 'sstd': return listFn((xs) => {
+      if (xs.length < 2) throw new Error('sample stddev needs ≥ 2 values');
+      const m = xs.reduce((a, b) => a + b, 0) / xs.length;
+      return Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / (xs.length - 1));
+    });
     default: throw new Error(`unknown function "${name}"`);
   }
 }

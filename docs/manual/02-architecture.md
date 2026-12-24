@@ -149,9 +149,22 @@ worker (sim.worker.ts)
 ## Calculator (`src/calc`)
 
 - Opened from the integrated menu (**Calculator** function — replaced the Text
-  slot). A modal scientific calculator with a **3-line display** (mode, expression
-  input, live result), **arrow-key cursor control**, number-key typing, and
-  **graphical buttons**.
+  slot). A **draggable** modal scientific calculator with a **3-line display**
+  (mode, expression input, live result), **arrow-key cursor control**, number-key
+  typing, and **graphical buttons**. Closing it releases focus, so the IM and
+  game hotkeys keep working.
+- **Ans** (previous result), **variables a–Z** (`x = 21`, then `x * 2`; case
+  sensitive; list with `vars`), and **lambda-style function definitions**
+  (`f(z) = z^2 + 1`, call with `f(3)`) — all stored per session.
+- **FUNC button**: opens a mode-specific menu on the screen ("1. Value; 2.
+  Distribution" for statistics) — select by click, the matching number key, or
+  Enter (calculator cursor OK); submenus open from selections. Contents change
+  per mode (Ans / Memory / Variables elsewhere).
+- **Statistic data entry**: Value → pick the dimension — 1-D `x (freq)`,
+  2-D `x (freq); y (freq)`, 3-D `x (freq); y (freq); z (freq)` — then edit the
+  frequency-weighted table (add/remove rows, editable values, IDs). Typing
+  `memory` (or FUNC → Memory) opens the same table for viewing/editing; a live
+  stats line shows per-column `n, x̄, σ, s`. Distribution is reserved (#12).
 - Modes: **Standard, Complex, Graphical, Logical, Statistic,
   Algebra | Linear Algebra | Calculus** — Graphical and Algebra are reserved
   (issue #12); the others evaluate. **Wolfram and LaTeX input** are preprocessed
