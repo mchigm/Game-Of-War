@@ -246,8 +246,8 @@ function updateDiag(): void {
   const audioState = audio.isUnlocked ? (audio.isMuted ? "muted" : "on") : "locked";
   diagBox.textContent =
     `backend ${renderer?.backend ?? "—"} | gpu ${gpuInfo} | fps ${fps} | ` +
-    `quality ${qualityScale.toFixed(2)} | mode ${mode} | peers ${session?.peerIds.length ?? 0} | ` +
-    `models ${Object.keys(MODEL_ASSETS).length} | audio ${audioState} | ` +
+    `quality ${qualityScale.toFixed(2)} | mode ${mode} | self ${selfPlayerId} | peers ${session?.peerIds.length ?? 0} | ` +
+    `tick ${curr?.tick ?? 0} | models ${Object.keys(MODEL_ASSETS).length} | audio ${audioState} | ` +
     `events ${storage.privateEventCount} | id ${storage.identity?.fingerprint.slice(0, 12) ?? "—"} | no telemetry`;
 }
 
@@ -412,7 +412,12 @@ async function startHost(): Promise<void> {
       // `joined` is null during construction (initial election): any callback
       // then means someone smaller is host, so we are a client.
       if (joined && hostId === joined.selfId) void becomeHost();
-      else mode = "client";
+      else {
+        mode = "client";
+        // Drop the stale player id from when we were host — otherwise we'd keep
+        // steering the host's own player (the "same player" bug).
+        selfPlayerId = -1;
+      }
     },
   });
   session = joined;
@@ -432,7 +437,10 @@ async function startClientWithCode(code: string): Promise<void> {
     onPeerJoin: (peerId) => void announceTo(peerId),
     onHostChange: (hostId) => {
       if (joined && hostId === joined.selfId) void becomeHost();
-      else mode = "client";
+      else {
+        mode = "client";
+        selfPlayerId = -1; // spectator until the new host assigns a slot
+      }
     },
   });
   session = joined;
