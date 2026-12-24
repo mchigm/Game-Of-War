@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "assets": "node tools/assets.mjs"
+    "assets": "node tools/assets.mjs",
+    "pyxel:edit": "conda run -n netinfantry-pyxel pyxel edit assets-src/pyxel/netinfantry.pyxres"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

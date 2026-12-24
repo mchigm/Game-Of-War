@@ -6,6 +6,15 @@ The engine reads everything from `src/assets/manifest.ts` (`MODEL_ASSETS`,
 manifest expects them. The `manifest.test.ts` test fails if a referenced file is
 missing, so the contract is enforced.
 
+## Opening the editors
+
+| Editor | Command / how to open |
+|---|---|
+| **Pyxel editor** (pixel art + chiptune) | `pnpm pyxel:edit` — opens `assets-src/pyxel/netinfantry.pyxres` (draw in the Image bank, compose Sounds/Music, Ctrl+S to save, Esc to exit) |
+| **PlayCanvas Editor** (browser 3D modelling) | https://playcanvas.com → free account → New Project → open Editor → import/author, then **Export → glTF (.glb)** |
+| **Blender** (offline 3D modelling) | blender.org → model + UV-unwrap → **File → Export → glTF 2.0 (.glb)** with animations/materials |
+| **DAW** (music editing) | REAPER/Logic/GarageBand/LMMS/FL Studio — import the WAV stems (below) |
+
 ## 3D models (`public/assets/models/<kind>.gltf` / `.glb`)
 
 | Entity | Manifest key | File |
@@ -16,6 +25,8 @@ missing, so the contract is enforced.
 
 - Author in **Blender** (free, offline) or **PlayCanvas Editor** / **Babylon Editor**.
   Export **glTF 2.0** (`.glb` preferred; `.gltf` with embedded buffer also works).
+  If you export a `.glb`, update `MODEL_ASSETS[kind].file` in `src/assets/manifest.ts`
+  to match the filename.
 - Model at **natural size** (unit cube ≈ 1 world unit); the engine scales entities
   (`SCALE` in `src/main.ts`).
 - Origin at the model's feet (so yaw/scale behave); Y-up; +Z forward to match the sim.
