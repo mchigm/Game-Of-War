@@ -319,8 +319,15 @@ function restoreState(state: WorldState): void {
   worker.postMessage({ type: "restore-state", state });
 }
 
-function postInit(playerCount?: number): void {
-  worker.postMessage({ type: "init", seed: 1337, playerCount, map: mapToJson(worldMap) });
+function postInit(playerCount?: number, enemyCount?: number, itemCount?: number): void {
+  worker.postMessage({
+    type: "init",
+    seed: 1337,
+    playerCount,
+    enemyCount,
+    itemCount,
+    map: mapToJson(worldMap),
+  });
 }
 
 async function loadMap(): Promise<MapDef> {
@@ -338,6 +345,21 @@ async function loadMap(): Promise<MapDef> {
     }
   }
   return flatMap();
+}
+
+/** Read demo/scaling overrides from the URL query string (single-player). */
+function parseSpawnOverrides(): { enemyCount?: number; itemCount?: number } {
+  const q = new URLSearchParams(window.location.search);
+  const out: { enemyCount?: number; itemCount?: number } = {};
+  if (q.has("enemies")) {
+    const n = Number(q.get("enemies"));
+    if (Number.isInteger(n) && n >= 0) out.enemyCount = n;
+  }
+  if (q.has("items")) {
+    const n = Number(q.get("items"));
+    if (Number.isInteger(n) && n >= 0) out.itemCount = n;
+  }
+  return out;
 }
 
 function assignSlot(peerId: string): void {
@@ -640,8 +662,10 @@ async function start(): Promise<void> {
   routeFromHash();
   window.addEventListener("hashchange", routeFromHash);
 
-  // Local single-player world (the default mode).
-  postInit();
+  // Local single-player world (the default mode). ?enemies / ?items override the
+  // tuning defaults for demo/custom play (e.g. ?enemies=0&items=4 = no enemies).
+  const demo = parseSpawnOverrides();
+  postInit(undefined, demo.enemyCount, demo.itemCount);
 
   resize();
   requestAnimationFrame(frame);

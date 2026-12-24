@@ -1,0 +1,17 @@
+{
+  "format": "gowmap",
+  "version": 1,
+  "id": "demo",
+  "name": "Demo Plaza",
+  "generation": {
+    "seed": 42,
+    "width": 14,
+    "height": 14,
+    "slices": 1
+  },
+  "packs": {
+    "modelpacks": [],
+    "resourcepacks": [],
+    "behaviorpacks": []
+  }
+}

@@ -16,6 +16,8 @@ export interface InitMessage {
   playerCount?: number;
   /** Map to simulate on (JSON form). Absent → flat arena. */
   map?: MapJson;
+  enemyCount?: number;
+  itemCount?: number;
 }
 
 export interface InputMessage {

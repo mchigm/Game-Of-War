@@ -17,7 +17,13 @@ ctx.addEventListener('message', (event) => {
   const msg = event.data;
   if (msg.type === 'init') {
     const map = msg.map ? mapFromJson(msg.map) : undefined;
-    world = new World({ seed: msg.seed, playerCount: msg.playerCount, map });
+    world = new World({
+      seed: msg.seed,
+      playerCount: msg.playerCount,
+      map,
+      enemyCount: msg.enemyCount,
+      itemCount: msg.itemCount,
+    });
     inputs.clear();
     ctx.postMessage({ type: 'ready' });
     if (timer) clearInterval(timer);

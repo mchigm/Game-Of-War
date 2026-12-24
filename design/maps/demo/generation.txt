@@ -1,0 +1,7 @@
+seed 42
+width 14
+height 14
+water 0
+wall 0
+cover 0
+slices 1

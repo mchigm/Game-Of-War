@@ -40,6 +40,9 @@ Dev tools (served by `pnpm dev`):
 - **Model editor** — `http://127.0.0.1:5173/model-editor.html` (offline `.glb` tuner).
 - **Map editor** — `http://127.0.0.1:5173/map-editor.html` (open/edit/export `.gowmap`).
 
+Demo: open `?map=demo&enemies=0&items=6` for a single-player plaza with no enemies
+(authored walls/cover/water + pickup items) — see `design/maps/demo/`.
+
 ## Deploy
 
 Push to `main` and GitHub Actions publishes the production build to
