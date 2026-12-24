@@ -109,7 +109,11 @@ worker (sim.worker.ts)
   the HEAD — it turns freely ±85° relative to the body; beyond that the body
   is forced to turn (3.5 rad/s) until the body↔head angle is ≤15°. Movement and
   the player model follow the BODY, the camera follows the head (freelook).
-  **Sprinting locks the view to the body**: turning rotates the body directly.
+  **Sprinting keeps the current head offset**: turning rotates the body and
+  head together as one unit (no re-align).
+- **Lean** (`E` + arrows): Left/Right lean sideways (corrected base: E+→ leans
+  right), Up leans up (look over), Down leans down (focus ground). Vertical
+  lean raises/lowers the eye height (0.45 m first-person, 0.8 m third-person).
 - Keys: WASD move (A strafes left, D strafes right — corrected base; the Settings
   invert toggles flip either axis), Shift sprint, `V` camera, `I` menu, `Esc` close menu, `F1` diagnostics, `M` mute.
 - **View & control settings** (`src/settings.ts`): invert options for view axes

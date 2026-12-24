@@ -13,13 +13,16 @@ export interface ViewState {
   lookUp: number;
   /** +1 = lean right, -1 = lean left, 0 = upright. */
   leanRight: number;
+  /** +1 = lean up (look over), -1 = lean down (focus ground), 0 = neutral. */
+  leanUp: number;
 }
 
 /**
  * Keyboard-only input (no mouse/pointer-lock). Movement is WASD; the arrow
  * keys drive the view (up = look up, down = look down, left = look left,
- * right = look right); holding `E` with Left/Right arrows leans the view
- * instead of turning it. `V` toggles the 1st/3rd-person camera.
+ * right = look right); holding `E` with an arrow leans instead of turning —
+ * Left/Right lean sideways, Up leans up (look over), Down leans down (focus
+ * ground). `V` toggles the 1st/3rd-person camera.
  *
  * All keys are looked up live through `getKeymap()` (rebindable in Settings →
  * Keybinds); rebinding takes effect immediately.
@@ -72,15 +75,19 @@ export function bindInput(opts: { onToggle(): void; getKeymap(): Keybindings }):
     const lookDown = !leaning && held(km.lookDown) ? 1 : 0;
 
     let leanRight = 0;
+    let leanUp = 0;
     if (leaning) {
       if (held(km.lookRight)) leanRight = 1;
       else if (held(km.lookLeft)) leanRight = -1;
+      if (held(km.lookUp)) leanUp = 1;
+      else if (held(km.lookDown)) leanUp = -1;
     }
 
     return {
       turnLeft: turnLeft - turnRight,
       lookUp: lookUp - lookDown,
       leanRight,
+      leanUp,
     };
   }
 

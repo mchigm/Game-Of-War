@@ -6,8 +6,8 @@
  *  - The head turns freely relative to the body up to ±MAX_HEAD_OFFSET (85°).
  *  - Beyond that, the body is forced to turn (BODY_CATCH_UP_RATE) until the
  *    body↔head angle is ≤ CATCH_UP_OFFSET (15°).
- *  - While sprinting, the view locks to the body: turning input rotates the
- *    BODY directly and head ≡ body.
+ *  - Sprinting does NOT re-align the head: the current head offset is kept
+ *    and turning rotates the body and head together as one unit.
  *
  * Pure — no DOM, no timers. Advance via `update(turnDelta, sprint, dtSec)`.
  */
@@ -39,13 +39,14 @@ export class HeadLook {
 
   /**
    * Advance one frame. `turnDelta` is a yaw delta in radians (positive = turn
-   * right); `sprint` locks the view to the body; `dtSec` is the frame time.
+   * right); while `sprint` is held the current head offset is preserved and
+   * body + head turn together; `dtSec` is the frame time.
    */
   update(turnDelta: number, sprint: boolean, dtSec: number): void {
     if (sprint) {
-      // View aligns with the body; turning rotates the body itself.
+      // Sprint keeps the current head offset: body and head turn as one unit.
       this.bodyYaw += turnDelta;
-      this.headYaw = this.bodyYaw;
+      this.headYaw += turnDelta;
       this.catchDir = 0;
     } else {
       this.headYaw += turnDelta;
