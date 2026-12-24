@@ -15,6 +15,8 @@ export class AudioManager {
   private muted = false;
   /** name → file (relative to baseUrl), e.g. `{ music: 'music.ogg' }`. */
   private files: Record<string, string> = {};
+  /** Name of the user-supplied track, if one is playing (never uploaded). */
+  private customName = "";
 
   constructor(private readonly baseUrl = AUDIO_BASE_URL) {}
 
@@ -82,6 +84,38 @@ export class AudioManager {
       }
       this.musicSource = null;
     }
+  }
+
+  /**
+   * Decode and play a user-supplied audio file (MP3/WAV/OGG — MP3 is the
+   * safest on Safari) as looped BGM. The file is decoded locally and never
+   * leaves the device. Session-only: reloading restores the built-in track.
+   */
+  async playCustomMusic(file: File): Promise<void> {
+    await this.unlock();
+    if (!this.ctx || !this.master) throw new Error("audio: context unavailable");
+    const bytes = await file.arrayBuffer();
+    const buffer = await this.ctx.decodeAudioData(bytes);
+    this.customName = file.name;
+    this.stopMusic();
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    const gain = this.ctx.createGain();
+    gain.gain.value = 0.5;
+    source.connect(gain).connect(this.master);
+    source.start();
+    this.musicSource = source;
+  }
+
+  /** Stop any custom track and return to a built-in manifest track. */
+  async restoreMusic(name: string): Promise<void> {
+    this.customName = "";
+    await this.playMusic(name);
+  }
+
+  get customMusicName(): string {
+    return this.customName;
   }
 
   async playSfx(name: string): Promise<void> {

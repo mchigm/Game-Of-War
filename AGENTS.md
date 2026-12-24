@@ -106,5 +106,6 @@ No linter/formatter, CI, or backend config exists. Do not add tooling that impli
 - **Bandwidth cap**: `ReplicationEngine` takes `maxEntriesPerSync`; capped sends converge across rounds (the `request` message carries the requester's `head`, so the responder sends only the missing tail — or the full log on a fork). Test: `replication.test.ts` "converges under a per-sync bandwidth cap".
 - **STUN/TURN**: `src/net/config.ts` — free `stun:stun.cloudflare.com` always on via `rtcConfig`; `turnServers` stays empty unless a free-quota TURN deployment is configured. CGNAT peers that can't hole-punch stay offline/local at zero cost.
 - **Auto quality**: frame-time EMA in `main.ts` scales render resolution (`qualityScale` 1 → 0.5) when slow and recovers when fast.
+- **Custom music**: press `O` (or drop an MP3/WAV/OGG anywhere) to play your own audio file as looped BGM — decoded locally via Web Audio, never uploaded, session-only (`B` restores the built-in track, `M` mutes). MP3 is the safest format (Safari cannot decode OGG).
 - **Diagnostics**: press `I` for a local overlay (backend, GPU adapter, fps, quality, mode, peers, identity, "no telemetry").
 - **Mobile**: `index.html` media query — larger touch buttons, safe-area insets, `touch-action: none` on the canvas.

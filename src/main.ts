@@ -31,6 +31,8 @@ const joinBtn = document.querySelector<HTMLButtonElement>("#join");
 const exportBtn = document.querySelector<HTMLButtonElement>("#export");
 const importBtn = document.querySelector<HTMLButtonElement>("#import");
 const importFile = document.querySelector<HTMLInputElement>("#import-file");
+const musicBtn = document.querySelector<HTMLButtonElement>("#music");
+const musicFile = document.querySelector<HTMLInputElement>("#music-file");
 const diagEl = document.querySelector<HTMLDivElement>("#diag");
 const minimapEl = document.querySelector<HTMLCanvasElement>("#minimap");
 if (
@@ -42,6 +44,8 @@ if (
   !exportBtn ||
   !importBtn ||
   !importFile ||
+  !musicBtn ||
+  !musicFile ||
   !diagEl ||
   !minimapEl
 ) {
@@ -55,6 +59,8 @@ const joinButton: HTMLButtonElement = joinBtn;
 const exportButton: HTMLButtonElement = exportBtn;
 const importButton: HTMLButtonElement = importBtn;
 const importInput: HTMLInputElement = importFile;
+const musicButton: HTMLButtonElement = musicBtn;
+const musicInput: HTMLInputElement = musicFile;
 const diagBox: HTMLDivElement = diagEl;
 const minimapCanvas: HTMLCanvasElement = minimapEl;
 
@@ -268,10 +274,11 @@ function updateDiag(): void {
   if (!diagVisible) return;
   const fps = frameEma > 0 ? Math.round(1000 / frameEma) : 0;
   const audioState = audio.isUnlocked ? (audio.isMuted ? "muted" : "on") : "locked";
+  const musicLabel = audio.customMusicName ? ` (${audio.customMusicName})` : "";
   diagBox.textContent =
     `backend ${renderer?.backend ?? "—"} | gpu ${gpuInfo} | fps ${fps} | ` +
     `quality ${qualityScale.toFixed(2)} | mode ${mode} | self ${selfPlayerId} | peers ${session?.peerIds.length ?? 0} | ` +
-    `tick ${curr?.tick ?? 0} | models ${Object.keys(MODEL_ASSETS).length} | audio ${audioState} | ` +
+    `tick ${curr?.tick ?? 0} | models ${Object.keys(MODEL_ASSETS).length} | audio ${audioState}${musicLabel} | ` +
     `events ${storage.privateEventCount} | map ${worldMap.id} | id ${storage.identity?.fingerprint.slice(0, 12) ?? "—"} | no telemetry`;
 }
 
@@ -293,6 +300,24 @@ function download(filename: string, text: string): void {
   a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+/**
+ * Decode and play a user-supplied audio file as looped BGM. Local-only:
+ * the bytes are decoded via Web Audio and never leave the device.
+ */
+async function playCustomTrack(file: File): Promise<void> {
+  await audio.unlock();
+  try {
+    await audio.playCustomMusic(file);
+    storageStatus.textContent = `Music: ${file.name} — playing (B restores built-in, M mutes).`;
+  } catch {
+    storageStatus.textContent = `Music: ${file.name} could not be decoded (MP3/WAV work everywhere).`;
+  }
+}
+
+function isAudioFile(file: File): boolean {
+  return file.type.startsWith("audio/") || /\.(mp3|wav|ogg|m4a|flac|aac)$/i.test(file.name);
 }
 
 function randomCode(): string {
@@ -630,6 +655,11 @@ async function start(): Promise<void> {
       diagBox.style.display = diagVisible ? "block" : "none";
     } else if (e.code === "KeyM") {
       audio.setMuted(!audio.isMuted);
+    } else if (e.code === "KeyO") {
+      musicInput.click(); // O: open the music file picker
+    } else if (e.code === "KeyB") {
+      void audio.restoreMusic("music");
+      storageStatus.textContent = "Music: built-in track.";
     }
   });
   setInterval(updateDiag, 1000);
@@ -656,6 +686,26 @@ async function start(): Promise<void> {
       await updateStorageStatus();
     });
     importInput.value = "";
+  });
+
+  // Custom music: pick a local MP3/WAV/OGG (or drop it anywhere) to play as
+  // looped BGM. Files are decoded locally and never uploaded.
+  musicButton.addEventListener("click", () => musicInput.click());
+  musicInput.addEventListener("change", () => {
+    const file = musicInput.files?.[0];
+    if (file) void playCustomTrack(file);
+    musicInput.value = "";
+  });
+  window.addEventListener("dragover", (e) => e.preventDefault());
+  window.addEventListener("drop", (e) => {
+    e.preventDefault();
+    const file = e.dataTransfer?.files?.[0];
+    if (!file) return;
+    if (!isAudioFile(file)) {
+      storageStatus.textContent = "Drop an MP3/WAV/OGG file to play it as music.";
+      return;
+    }
+    void playCustomTrack(file);
   });
 
   // URL shortcuts: #host creates a room; #join=CODE joins one.
