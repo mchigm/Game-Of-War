@@ -86,6 +86,7 @@ No linter/formatter, CI, or backend config exists. Do not add tooling that impli
 ## Pyxel design sandbox
 
 - `pyxel-prototype/` is a Python/Pyxel **design sandbox** (conda env `netinfantry-pyxel`), not part of the TS build. Run it with `conda run -n netinfantry-pyxel python pyxel-prototype/main.py` (window, Q/ESC quits) or `... --smoke` (headless self-test). Design findings port into `src/sim` / `src/render`; the shipped game remains the browser TS build.
+- **Shared tuning link**: `design/tuning.json` is the single source of gameplay constants, read by both `src/sim/world.ts` and the Pyxel sandbox. In the sandbox, press `P` to write the live-tuned values back to it (world units; the sandbox scales by 10 px/unit).
 
 ## P5 polish + degrade paths
 

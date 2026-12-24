@@ -2,8 +2,9 @@
 
 A fast-iteration sandbox for GAME DESIGN: movement feel, palette, spawn
 density, and the pickup loop. Tune speeds/radius live with keys (values shown
-on screen), then port the numbers you like into the TypeScript engine
-(`src/sim/world.ts`). This Python prototype is NOT the shipped game.
+on screen), then press S to SAVE them back to design/tuning.json — the same
+file the TypeScript engine (`src/sim/world.ts`) reads, so your Pyxel tuning
+drives the real game. This Python prototype is NOT the shipped game.
 
 Run:
     conda activate netinfantry-pyxel
@@ -14,11 +15,14 @@ Controls:
     WASD move  SHIFT sprint  Q quit
     [ ]  player speed        , .  pickup radius
     R T  enemy speed         U    reset tuning to defaults
+    P    save tuning to design/tuning.json (feeds the TS engine)
 
 Design language mirrors the TS game: green = player, red = enemies,
 yellow = items; score = items collected.
 """
+import json
 import math
+import os
 import random
 import sys
 
@@ -26,16 +30,32 @@ import pyxel
 
 W, H = 256, 256
 BOUNDS = 112  # half-extent of the arena in px
+SCALE = 10.0  # px per world-unit (1 m = 10 px)
 
-# Default tuning (mirrors src/sim/world.ts: 6/9 m/s, PICKUP_RADIUS 1.6, ENEMY_SPEED 3)
-DEFAULT_PLAYER_SPEED = 60.0  # px/s
-DEFAULT_ENEMY_SPEED = 30.0
-DEFAULT_PICKUP_RADIUS = 8.0
-SPRINT_MULT = 1.5
-ENEMY_COUNT = 4
-ITEM_COUNT = 6
+# Shared tuning with the TypeScript engine (design/tuning.json).
+TUNING_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "design", "tuning.json")
 
-# Live-tunable values (adjust with keys, read the HUD, port to world.ts)
+
+def load_tuning():
+    try:
+        with open(TUNING_PATH, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+_t = load_tuning()
+
+# Default tuning in world units (from tuning.json), scaled to px for the sandbox.
+DEFAULT_PLAYER_SPEED = float(_t.get("playerSpeed", 6)) * SCALE
+DEFAULT_ENEMY_SPEED = float(_t.get("enemySpeed", 3)) * SCALE
+DEFAULT_PICKUP_RADIUS = float(_t.get("pickupRadius", 1.6)) * SCALE
+SPRINT_SPEED = float(_t.get("sprintSpeed", 9))
+SPRINT_MULT = SPRINT_SPEED / float(_t.get("playerSpeed", 6))
+ENEMY_COUNT = int(_t.get("enemyCount", 4))
+ITEM_COUNT = int(_t.get("itemCount", 6))
+
+# Live-tunable values (adjust with keys, read the HUD, S saves back to tuning.json)
 player_speed = DEFAULT_PLAYER_SPEED
 enemy_speed = DEFAULT_ENEMY_SPEED
 pickup_radius = DEFAULT_PICKUP_RADIUS
@@ -104,6 +124,25 @@ class World:
 world = World()
 
 
+def save_tuning():
+    """Write the current live values back to design/tuning.json (world units)."""
+    data = {
+        "playerSpeed": round(player_speed / SCALE, 3),
+        "sprintSpeed": round(player_speed * SPRINT_MULT / SCALE, 3),
+        "enemySpeed": round(enemy_speed / SCALE, 3),
+        "pickupRadius": round(pickup_radius / SCALE, 3),
+        "enemyCount": ENEMY_COUNT,
+        "itemCount": ITEM_COUNT,
+    }
+    try:
+        with open(TUNING_PATH, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
+            f.write("\n")
+        return "saved"
+    except OSError:
+        return "save failed"
+
+
 def update():
     global player_speed, enemy_speed, pickup_radius
     if pyxel.btn(pyxel.KEY_Q):
@@ -124,6 +163,8 @@ def update():
         player_speed = DEFAULT_PLAYER_SPEED
         enemy_speed = DEFAULT_ENEMY_SPEED
         pickup_radius = DEFAULT_PICKUP_RADIUS
+    if pyxel.btnp(pyxel.KEY_P):
+        save_tuning()
 
     move_x = int(pyxel.btn(pyxel.KEY_D)) - int(pyxel.btn(pyxel.KEY_A))
     move_z = int(pyxel.btn(pyxel.KEY_S)) - int(pyxel.btn(pyxel.KEY_W))
@@ -157,7 +198,7 @@ def draw():
         f"enemy {enemy_speed:.0f}  pickup {pickup_radius:.1f}",
         C_TEXT,
     )
-    pyxel.text(4, 19, "[ ] speed   , . pickup   R T enemy   U reset", C_TEXT)
+    pyxel.text(4, 19, "[ ] speed   , . pickup   R T enemy   U reset   P save", C_TEXT)
 
 
 def smoke():

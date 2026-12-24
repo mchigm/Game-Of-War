@@ -1,0 +1,8 @@
+{
+  "playerSpeed": 6,
+  "sprintSpeed": 9,
+  "enemySpeed": 3,
+  "pickupRadius": 1.6,
+  "enemyCount": 4,
+  "itemCount": 6
+}

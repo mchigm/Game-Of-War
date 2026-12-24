@@ -79,7 +79,7 @@ conda run -n netinfantry-pyxel python pyxel-prototype/main.py        # window
 conda run -n netinfantry-pyxel python pyxel-prototype/main.py --smoke  # headless check
 ```
 
-Tune movement/pickup feel live (`[ ]` speed, `, .` pickup radius, `R T` enemy speed, `U` reset), then port the numbers into `src/sim/world.ts`.
+Tune movement/pickup feel live (`[ ]` speed, `, .` pickup radius, `R T` enemy speed, `U` reset), then press **`P`** to save the values back to `design/tuning.json` — the same file `src/sim/world.ts` reads, so your Pyxel tuning drives the real game with no manual porting.
 
 ## Known limitations
 

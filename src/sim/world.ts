@@ -1,15 +1,18 @@
 import { mulberry32 } from '../core/rng.ts';
 import type { EntityKind, EntitySnapshot } from './types.ts';
 import type { InputState } from './protocol.ts';
+import tuning from '../../design/tuning.json';
 
 const TICK_SECONDS = 1 / 30;
 const BOUNDS = 24;
-const PLAYER_SPEED = 6;
-const SPRINT_SPEED = 9;
-const ENEMY_SPEED = 3;
-const PICKUP_RADIUS = 1.6;
-const DEFAULT_ENEMY_COUNT = 4;
-const DEFAULT_ITEM_COUNT = 6;
+// Gameplay tuning shared with the Pyxel sandbox (design/tuning.json) —
+// tune in Pyxel, press S to save, and the engine picks up the same values.
+const PLAYER_SPEED = tuning.playerSpeed;
+const SPRINT_SPEED = tuning.sprintSpeed;
+const ENEMY_SPEED = tuning.enemySpeed;
+const PICKUP_RADIUS = tuning.pickupRadius;
+const DEFAULT_ENEMY_COUNT = tuning.enemyCount;
+const DEFAULT_ITEM_COUNT = tuning.itemCount;
 
 interface Entity {
   id: number;
