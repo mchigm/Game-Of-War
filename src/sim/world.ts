@@ -108,11 +108,13 @@ export class World {
     return this.tick;
   }
 
-  /** Humanoid hitboxes for an entity — players and enemies share the same layout. */
-  hitboxesForEntity(id: number): { parts: TransformedPart[]; collision: Aabb } | null {
+  /** Humanoid hitboxes for an entity — players and enemies share the same layout.
+   * `headYaw` (optional) rotates the head part with the view; the sim itself
+   * only knows the body yaw, so it defaults to the body facing. */
+  hitboxesForEntity(id: number, headYaw?: number): { parts: TransformedPart[]; collision: Aabb } | null {
     const e = this.entities.get(id);
     if (!e || !e.alive) return null;
-    return hitboxesFor({ x: e.x, y: e.y, z: e.z, yaw: e.yaw });
+    return hitboxesFor({ x: e.x, y: e.y, z: e.z, yaw: e.yaw, headYaw });
   }
 
   /** Total pickups across all players. */

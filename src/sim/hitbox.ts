@@ -45,6 +45,8 @@ export interface HumanoidPose {
   z: number;
   /** Body facing (radians). */
   yaw: number;
+  /** Head facing (radians). The head part rotates with the HEAD; defaults to `yaw`. */
+  headYaw?: number;
   /** View lean: -1 = lean left, +1 = lean right (widens/narrows the collision box). */
   lean?: number;
   /** Current pose height (standing = STANDING_HEIGHT; crouch/prone lower it later). */
@@ -93,17 +95,23 @@ export function collisionBoxFor(pose: HumanoidPose): Aabb {
 
 /** Transform the local part layout into world space for a pose. */
 export function hitboxesFor(pose: HumanoidPose): { parts: TransformedPart[]; collision: Aabb } {
-  const cos = Math.cos(pose.yaw);
-  const sin = Math.sin(pose.yaw);
-  const parts: TransformedPart[] = humanoidParts().map((p) => ({
-    ...p,
-    yaw: pose.yaw,
-    center: [
-      pose.x + p.center[0] * cos + p.center[2] * sin,
-      pose.y + p.center[1],
-      pose.z - p.center[0] * sin + p.center[2] * cos,
-    ],
-  }));
+  const headYaw = pose.headYaw ?? pose.yaw;
+  const parts: TransformedPart[] = humanoidParts().map((p) => {
+    // The head rotates with the HEAD (view); everything else with the body.
+    const isHead = p.shape === 'ellipsoid';
+    const yaw = isHead ? headYaw : pose.yaw;
+    const c = Math.cos(yaw);
+    const s = Math.sin(yaw);
+    return {
+      ...p,
+      yaw,
+      center: [
+        pose.x + p.center[0] * c + p.center[2] * s,
+        pose.y + p.center[1],
+        pose.z - p.center[0] * s + p.center[2] * c,
+      ],
+    };
+  });
   return { parts, collision: collisionBoxFor(pose) };
 }
 
