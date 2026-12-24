@@ -36,12 +36,17 @@ worker (sim.worker.ts)
 ## Simulation (`src/sim`, `src/workers`)
 
 - `TickClock` — fixed-step accumulator (pure, tested).
+- `MapDef` (`src/sim/map.ts`) — pure tile map: grid of tile ids + tile defs (floor/wall/
+  cover/water: solid + move cost), `fromASCII`, world↔cell mapping, axis-separated
+  `resolveMove`, `mapHash`. `World` takes an optional `MapDef` (default flat 48×48 arena).
 - `World` — pure deterministic rules, advanced exactly one tick per `step()`:
   - player movement: `forward = +Z`, `screen-right = -X` at yaw 0 (matches the
     renderer; the A/D convention was deliberately fixed to `vx = moveZ·sin − moveX·cos`).
-  - enemies: random-walk AI (re-aims on a timer or at bounds).
-  - pickups: any player within `PICKUP_RADIUS` scores; the item respawns (new id).
-  - bounds clamped to `±BOUNDS`; per-player scores via `scores` map.
+  - collision: `resolveMove` cancels an axis against solid tiles (out-of-bounds = solid);
+    water slows movement via `moveCost`.
+  - enemies: random-walk AI (re-aims on a timer, at bounds, or when blocked).
+  - pickups: any player within `PICKUP_RADIUS` scores; the item respawns on a walkable cell.
+  - bounds from the map half-extents; per-player scores via `scores` map.
 - Determinism: seeded `mulberry32` (`src/core/rng.ts`); same seed → identical snapshot.
 - Protocol (`protocol.ts`): `InitMessage { seed, playerCount? }`, `InputMessage { playerId, input }`,
   `SnapshotMessage { tick, score, scores, entities }`.
