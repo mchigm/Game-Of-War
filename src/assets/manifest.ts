@@ -30,6 +30,6 @@ export interface AudioAsset {
 export const AUDIO_BASE_URL = '/assets/audio';
 
 export const AUDIO_ASSETS: Record<string, AudioAsset> = {
-  music: { file: 'music.wav' },
+  music: { file: 'adventure.mp3' },
   pickup: { file: 'pickup.wav' },
 };

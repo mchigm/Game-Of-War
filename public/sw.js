@@ -13,7 +13,7 @@ const PRECACHE = [
   '/assets/models/enemy.gltf',
   '/assets/models/item.gltf',
   '/assets/audio/pickup.wav',
-  '/assets/audio/music.wav',
+  '/assets/audio/adventure.mp3',
   '/assets/ui/hud-atlas.png',
 ];
 

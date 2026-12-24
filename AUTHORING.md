@@ -47,19 +47,26 @@ missing, so the contract is enforced.
 
 ## Music & SFX (`public/assets/audio/`)
 
-| Manifest key | File (current) |
-|---|---|
-| `music` | `music.wav` |
-| `pickup` | `pickup.wav` |
+| Manifest key | File (current) | Source |
+|---|---|---|
+| `music` | `adventure.mp3` | "Adventure Theme" (SuperHero loop) by Sara, **CC0** (public domain) via OpenGameArt |
+| `pickup` | `pickup.wav` | Pyxel-rendered chiptune (via `pnpm assets`) |
 
-Workflow: compose in Pyxel → `pnpm assets` renders `music.wav` plus per-channel
-stems `music_bass.wav` / `music_melody.wav` → import stems into a **DAW**
-(REAPER/Logic/GarageBand/LMMS/FL Studio), edit/mix/master → export **OGG**
-(`music.ogg`) → drop it into `public/assets/audio/` and set
-`AUDIO_ASSETS.music.file = "music.ogg"` (or overwrite `music.wav`).
+The shipped BGM is a **CC0** track so it can be used/redistributed freely (no
+attribution required, though crediting is polite). A Pyxel-rendered chiptune loop
+(`music.wav`) is also in `public/assets/audio/` as an alternative — point
+`AUDIO_ASSETS.music.file` at whichever you prefer.
+
+Formats: MP3 is the safe universal choice (`decodeAudioData` in Chrome/Firefox/**Safari**);
+Safari cannot decode Ogg Vorbis/Opus. If you replace the track, export MP3 (or WAV).
+
+Workflow for your own music: compose in Pyxel → `pnpm assets` renders `music.wav` +
+stems `music_bass.wav` / `music_melody.wav` → import stems into a **DAW**, edit/mix/master,
+export MP3 → drop into `public/assets/audio/` and set `AUDIO_ASSETS.music.file`.
 
 The engine decodes WAV/OGG/MP3 via Web Audio; audio unlocks on the first user
-gesture (autoplay policy).
+gesture (autoplay policy). To play an audio file inside the **Pyxel sandbox** instead:
+`pyxel.sounds[n].pcm("public/assets/audio/adventure.mp3")`.
 
 ## Regenerate
 

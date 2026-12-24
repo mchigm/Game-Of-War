@@ -30,16 +30,19 @@ under `public/assets/`. `manifest.test.ts` fails if a referenced file is missing
 
 ## Audio (`public/assets/audio/`)
 
-| Manifest key | File |
-|---|---|
-| `music` | `music.wav` |
-| `pickup` | `pickup.wav` |
+| Manifest key | File | Source |
+|---|---|---|
+| `music` | `adventure.mp3` | "Adventure Theme" (SuperHero loop) by Sara — **CC0**, via OpenGameArt |
+| `pickup` | `pickup.wav` | Pyxel-rendered chiptune (`pnpm assets`) |
 
 - `src/audio/audio.ts` (`AudioManager`) decodes WAV/OGG/MP3 via Web Audio; looped music,
   one-shot SFX, volume/mute, **unlocked on the first user gesture** (autoplay policy).
-- Compose in Pyxel → `pnpm assets` renders `music.wav` + per-channel stems
-  (`music_bass.wav`, `music_melody.wav`) → import stems into a **DAW**, mix/master, export
-  `music.ogg`, drop it in and set `AUDIO_ASSETS.music.file = "music.ogg"`.
+- The shipped BGM is CC0 (public domain) so it can be redistributed freely; a Pyxel
+  chiptune alternative (`music.wav`) is also present. **MP3 is the safe format** — Safari's
+  `decodeAudioData` cannot decode Ogg Vorbis/Opus.
+- For your own music: compose in Pyxel → `pnpm assets` renders stems → DAW → export MP3 →
+  drop in and set `AUDIO_ASSETS.music.file`. To play an audio file in the Pyxel sandbox:
+  `pyxel.sounds[n].pcm("public/assets/audio/adventure.mp3")`.
 
 ## Tools
 
