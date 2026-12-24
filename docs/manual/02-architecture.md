@@ -105,6 +105,11 @@ worker (sim.worker.ts)
   space — the sim convention: screen-right = −X at yaw 0). Rates are rad/s
   (`VIEW_YAW_RATE` / `VIEW_PITCH_RATE` in `main.ts`); lean eases back to upright.
 - No mouse/pointer-lock: the mouse controls only the page UI.
+- **Head/body split view** (`src/render/headlook.ts`): the view (camera yaw) is
+  the HEAD — it turns freely ±85° relative to the body; beyond that the body
+  is forced to turn (3.5 rad/s) until the body↔head angle is ≤15°. Movement and
+  the player model follow the BODY, the camera follows the head (freelook).
+  **Sprinting locks the view to the body**: turning rotates the body directly.
 - Keys: WASD move (A strafes left, D strafes right — corrected base; the Settings
   invert toggles flip either axis), Shift sprint, `V` camera, `I` menu, `Esc` close menu, `F1` diagnostics, `M` mute.
 - **View & control settings** (`src/settings.ts`): invert options for view axes
@@ -116,9 +121,11 @@ worker (sim.worker.ts)
 
 ## Integrated menu (IM) (`src/menu`)
 
-- `I` expands the top pane and **pauses the simulation** (worker `pause`/`resume`
-  messages stop/restart the 30 Hz interval — see `src/workers/sim.worker.ts`).
-  `I`, `Esc`, or the **Exit** function close it.
+- `I` expands the top pane — **the game keeps running**: movement (WASD) still
+  flows while the menu is open ("walk in the dark" — the Map tab will show a
+  live radar, issue #9), and **←/→ arrows switch tabs**, so the look controls
+  are suspended while the pane is open. `I`, `Esc`, or the **Exit** function
+  close it.
 - Layout is **table-style**: a horizontal **tab bar** across the top (six tabs:
   Map, Action, Home, Items, Backpack & Cosmetics, Settings) is the header row;
   the vertical **function list** (ten fixed functions: Select/Deselect ALL,

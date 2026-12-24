@@ -2,6 +2,7 @@
 // built by Claude Sonnet 5.6 + DeepSeek V4 Pro
 
 import { Camera } from "./render/camera.ts";
+import { HeadLook } from "./render/headlook.ts";
 import { createBabylonRenderer } from "./render/babylon-scene.ts";
 import { Minimap } from "./render/minimap.ts";
 import type { Renderer, RenderEntity } from "./render/renderer.ts";
@@ -117,6 +118,8 @@ type Mode = "local" | "host" | "client";
 const MAX_PLAYERS = 10;
 
 const camera = new Camera();
+/** Head/body split: the view belongs to the head; the body drives movement. */
+const headLook = new HeadLook();
 const storage = new StorageService();
 let storageReady = false;
 let lastScore = 0;
@@ -237,14 +240,6 @@ const input = bindInput({
   },
   getKeymap: () => keybindings,
 });
-
-/** Integrated-menu pause: freeze the sim worker while the pane is open. */
-let paused = false;
-function setPaused(value: boolean): void {
-  if (paused === value) return;
-  paused = value;
-  worker.postMessage({ type: value ? "pause" : "resume" });
-}
 
 /** Quit the game: stop the loop, worker, session and audio; show the quit screen. */
 let quit = false;
@@ -648,19 +643,26 @@ function frame(now: number): void {
   frameEma = frameEma * 0.9 + Math.min(dt, 200) * 0.1;
   adjustQuality(now);
 
-  // Arrow keys steer the view; E + Left/Right leans it. Base rates are rad/s,
-  // scaled by the Settings sliders (overall × per-direction) and flipped by the
-  // invert options. (Frozen while the integrated menu is open — game paused.)
-  if (!paused) {
+  // Arrow keys steer the HEAD; the body follows past ±85°; E + Left/Right
+  // leans. Base rates are rad/s, scaled by the Settings sliders (overall ×
+  // per-direction) and flipped by the invert options. Sprint locks the view
+  // to the body and turns the body directly. While the menu is open the
+  // arrows switch tabs instead, so the view controls are suspended (but
+  // movement keeps flowing — you can walk with the menu open).
+  if (!isImOpen()) {
     const v = input.view();
+    const m = input.move();
     const dtSec = dt / 1000;
     const sens = viewSettings.sensitivity;
+    let turnDelta = 0;
     if (v.turnLeft !== 0) {
-      // Screen-right is +yaw in the renderer, so turning LEFT is negative yaw.
       const dir = v.turnLeft > 0 ? sens.left : sens.right;
       const rate = VIEW_YAW_RATE * sens.overall * dir;
-      camera.addYaw(v.turnLeft * rate * (viewSettings.invertX ? 1 : -1) * dtSec);
+      // Base: turnLeft = +1 (Left) → negative yaw (turn left).
+      turnDelta = v.turnLeft * rate * (viewSettings.invertX ? 1 : -1) * dtSec;
     }
+    headLook.update(turnDelta, m.sprint, dtSec);
+    camera.yaw = headLook.headYaw;
     if (v.lookUp !== 0) {
       const dir = v.lookUp > 0 ? sens.up : sens.down;
       const rate = VIEW_PITCH_RATE * sens.overall * dir;
@@ -669,13 +671,14 @@ function frame(now: number): void {
     camera.setLean(lerp(camera.lean, v.leanRight, Math.min(1, dtSec * 10)));
   }
 
-  if (!paused && now - lastSent >= TICK_MS) {
+  // Movement input flows even while the menu is open (walk in the dark).
+  if (now - lastSent >= TICK_MS) {
     lastSent = now;
     const m = applyMovementSettings(input.move());
     const state: InputState = {
       moveX: m.x,
       moveZ: m.z,
-      yaw: camera.yaw,
+      yaw: headLook.bodyYaw, // movement is relative to the BODY, not the head
       sprint: m.sprint,
     };
     if (mode === "host" || mode === "local") {
@@ -739,8 +742,9 @@ async function start(): Promise<void> {
   } catch {
     gpuInfo = "webgl2";
   }
-  // Integrated menu: I opens the pane and pauses the simulation; Esc/I/Exit close it.
-  initIm({ onOpen: () => setPaused(true), onClose: () => setPaused(false) });
+  // Integrated menu: I opens the pane (the game keeps running — you can walk
+  // while the menu is open; ←/→ arrows switch tabs). Esc/I close it.
+  initIm();
 
   window.addEventListener("keydown", (e) => {
     if (e.code === "KeyI") {

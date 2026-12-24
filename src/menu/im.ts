@@ -199,12 +199,13 @@ function refresh(): void {
 
 /**
  * Build the pane and its controls. Call once after the DOM exists.
- * `onOpen`/`onClose` are invoked around the menu's open state — wire them to
- * the simulation pause/resume.
+ * `onOpen`/`onClose` (optional) run around the menu's open state — by default
+ * the game keeps running while the menu is open (walking continues; the ←/→
+ * arrows switch tabs instead of steering the view).
  */
-export function initIm(opts: { onOpen(): void; onClose(): void }): void {
-  onOpen = opts.onOpen;
-  onClose = opts.onClose;
+export function initIm(opts?: { onOpen?(): void; onClose?(): void }): void {
+  onOpen = opts?.onOpen ?? (() => undefined);
+  onClose = opts?.onClose ?? (() => undefined);
   refresh();
 
   // Arrow keys switch tabs while the menu is open (hardcoded — the menu
