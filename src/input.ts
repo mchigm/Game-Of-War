@@ -47,6 +47,10 @@ export function bindInput(opts: {
   let tiptoeArmed = false;
 
   const down = (e: KeyboardEvent): void => {
+    // Ignore keystrokes aimed at text fields (calculator input, etc.) so typing
+    // never moves the player.
+    const target = e.target as HTMLElement | null;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) return;
     if (e.code === opts.getKeymap().camera && !e.repeat) opts.onToggle();
     if (!e.repeat) {
       keys.set(e.code, 1);

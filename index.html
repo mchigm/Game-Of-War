@@ -37,6 +37,19 @@
       #quit { position: fixed; inset: 0; background: rgba(10, 12, 16, 0.92); z-index: 20; display: flex; align-items: center; justify-content: center; }
       #quit-box { color: #dfe6ee; font: 22px/1.6 system-ui, sans-serif; text-align: center; }
       #quit-box small { color: #9fb0c0; font-size: 14px; }
+      #calc { position: fixed; inset: 0; background: rgba(10, 12, 16, 0.55); z-index: 25; display: flex; align-items: center; justify-content: center; }
+      #calc-window { width: min(420px, 94vw); background: #1c2129; border: 1px solid #4a5568; border-radius: 8px; padding: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
+      #calc-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font: 13px system-ui, sans-serif; color: #dfe6ee; }
+      #calc-modes { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
+      #calc-modes button, #calc-close { font: 11px system-ui, sans-serif; padding: 3px 7px; border: 1px solid #4a5568; border-radius: 4px; background: #2d3748; color: #dfe6ee; cursor: pointer; }
+      #calc-modes button.active { background: #3b82f6; border-color: #3b82f6; color: #fff; }
+      #calc-display { background: #11151b; border: 1px solid #4a5568; border-radius: 4px; padding: 6px 8px; margin-bottom: 8px; }
+      #calc-line-mode { color: #7fd4a8; font: 10px/1.4 ui-monospace, monospace; min-height: 14px; }
+      #calc-expr { width: 100%; background: transparent; border: none; outline: none; color: #dfe6ee; font: 16px/1.4 ui-monospace, monospace; }
+      #calc-line-result { color: #9fb0c0; font: 13px/1.4 ui-monospace, monospace; min-height: 18px; }
+      #calc-buttons { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+      #calc-buttons button { font: 13px ui-monospace, monospace; padding: 7px 2px; border: 1px solid #4a5568; border-radius: 4px; background: #2d3748; color: #dfe6ee; cursor: pointer; }
+      #calc-buttons button:hover { border-color: #7fd4a8; }
       @media (max-width: 640px) {
         #hud { font-size: 14px; left: max(8px, env(safe-area-inset-left)); top: max(8px, env(safe-area-inset-top)); }
         #storage { font-size: 13px; left: max(8px, env(safe-area-inset-left)); top: 44px; }
@@ -68,6 +81,21 @@
     </div>
     <div id="quit" hidden>
       <div id="quit-box">Game closed.<br /><small>Reload the page to play again.</small></div>
+    </div>
+    <div id="calc" hidden>
+      <div id="calc-window">
+        <div id="calc-head">
+          <span>Calculator</span>
+          <div id="calc-modes"></div>
+          <button id="calc-close" type="button">✕</button>
+        </div>
+        <div id="calc-display">
+          <div id="calc-line-mode"></div>
+          <input id="calc-expr" autocomplete="off" spellcheck="false" />
+          <div id="calc-line-result"></div>
+        </div>
+        <div id="calc-buttons"></div>
+      </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
