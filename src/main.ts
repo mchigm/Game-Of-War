@@ -72,6 +72,9 @@ const COLOR: Record<EntityKind, [number, number, number]> = {
 const SELF_COLOR: [number, number, number] = [0.3, 0.8, 0.4];
 const OTHER_PLAYER_COLOR: [number, number, number] = [0.35, 0.6, 0.95];
 const SCALE: Record<EntityKind, number> = { player: 1, enemy: 1, item: 0.35 };
+/** Keyboard view-control rates (rad/s): arrows turn/look, E+arrows lean. */
+const VIEW_YAW_RATE = 2.4;
+const VIEW_PITCH_RATE = 1.6;
 
 type Mode = "local" | "host" | "client";
 const MAX_PLAYERS = 10;
@@ -193,11 +196,6 @@ worker.addEventListener("message", (event: MessageEvent<WorkerOut>) => {
 });
 
 const input = bindInput({
-  canvas: stage,
-  onLook(dx, dy) {
-    camera.addYaw(-dx * 0.0022);
-    camera.addPitch(-dy * 0.0022);
-  },
   onToggle() {
     camera.toggleMode();
   },
@@ -244,7 +242,9 @@ function updateHud(): void {
   if (mode === "host") suffix = ` | host (code ${roomCode})`;
   else if (mode === "client")
     suffix = selfPlayerId >= 0 ? ` | player ${selfPlayerId}` : " | spectator";
-  hud.textContent = `NetInfantry — ${renderer.backend} | camera ${camera.mode}${suffix} | map ${worldMap.name} | score ${curr?.score ?? 0}`;
+  hud.textContent =
+    `NetInfantry — ${renderer.backend} | camera ${camera.mode}${suffix} | map ${worldMap.name} | ` +
+    `score ${curr?.score ?? 0} | WASD move · arrows look · E+←→ lean · V camera · M mute`;
 }
 
 function drawMinimap(): void {
@@ -580,6 +580,13 @@ function frame(now: number): void {
   lastFrameAt = now;
   frameEma = frameEma * 0.9 + Math.min(dt, 200) * 0.1;
   adjustQuality(now);
+
+  // Arrow keys steer the view; E + Left/Right leans it. Rates are rad/s.
+  const view = input.view();
+  const dtSec = dt / 1000;
+  if (view.turnLeft !== 0) camera.addYaw(view.turnLeft * VIEW_YAW_RATE * dtSec);
+  if (view.lookUp !== 0) camera.addPitch(view.lookUp * VIEW_PITCH_RATE * dtSec);
+  camera.setLean(lerp(camera.lean, view.leanRight, Math.min(1, dtSec * 10)));
 
   if (now - lastSent >= TICK_MS) {
     lastSent = now;

@@ -60,8 +60,8 @@ Human-facing deep reference for the **current state** of the project
 | State / history | `git status --short` · `git log --oneline` |
 | Commit | `git add -A && git commit -m "…"` |
 
-In-game keys: **WASD/arrows** move · **Shift** sprint · **V** camera toggle ·
-**I** diagnostics · **M** mute · **mouse** look (click to lock) · **Q** quit.
+In-game keys: **WASD** move · **arrows** look (↑ look up, ↓ look down, ← look left, → look right) ·
+**E+←/→** lean · **Shift** sprint · **V** camera toggle · **I** diagnostics · **M** mute · **Q** quit.
 
 ## Keeping the manual fresh
 

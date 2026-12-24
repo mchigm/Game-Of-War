@@ -94,11 +94,13 @@ worker (sim.worker.ts)
 
 ## Input (`src/input.ts`)
 
-- Keys tracked in a `Map<code, pressOrder>`; **last-pressed wins** for opposite keys
-  (A/D, W/S) — pressing both doesn't cancel to a stop.
-- Pointer-lock mouse look (axes negated so right = turn right, up = look up).
-- `blur` clears held keys (no stuck movement on alt-tab).
-- Keys: WASD/arrows move, Shift sprint, `V` camera, `I` diagnostics, `M` mute.
+- Keys tracked in a `Map<code, 1>`; `blur` clears held keys (no stuck movement on alt-tab).
+- Keyboard-only look: arrows turn the view (↑ look up, ↓ look down, ← look left,
+  → look right); **E + ←/→** leans the view (camera shifts sideways in screen
+  space — the sim convention: screen-right = −X at yaw 0). Rates are rad/s
+  (`VIEW_YAW_RATE` / `VIEW_PITCH_RATE` in `main.ts`); lean eases back to upright.
+- No mouse/pointer-lock: the mouse controls only the page UI.
+- Keys: WASD move, Shift sprint, `V` camera, `I` diagnostics, `M` mute.
 
 ## Storage & identity (`src/storage`)
 

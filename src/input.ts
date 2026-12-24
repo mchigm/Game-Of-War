@@ -4,26 +4,31 @@ export interface MoveState {
   sprint: boolean;
 }
 
+export interface ViewState {
+  /** +1 = turn left, -1 = turn right, 0 = no turn. */
+  turnLeft: number;
+  /** +1 = look up, -1 = look down, 0 = neutral. */
+  lookUp: number;
+  /** +1 = lean right, -1 = lean left, 0 = upright. */
+  leanRight: number;
+}
+
 /**
- * Keyboard + pointer-look input. Movement is returned on demand; camera look
- * and the 1st/3rd-person toggle are delivered via callbacks.
- *
- * Opposite keys (A/D, W/S) use "last pressed wins": pressing both doesn't
- * cancel to a stop — the most recently pressed direction takes over. Press
- * order is tracked only on the initial keydown (ignoring OS auto-repeat), so
- * holding both keys doesn't flicker between directions.
+ * Keyboard-only input (no mouse/pointer-lock). Movement is WASD; the arrow
+ * keys drive the view (up = look up, down = look down, left = look left,
+ * right = look right); holding `E` with Left/Right arrows leans the view
+ * instead of turning it. `V` toggles the 1st/3rd-person camera.
  */
-export function bindInput(opts: {
-  canvas: HTMLElement;
-  onLook(dx: number, dy: number): void;
-  onToggle(): void;
-}): { move(): MoveState; dispose(): void } {
-  let pressCounter = 0;
+export function bindInput(opts: { onToggle(): void }): {
+  move(): MoveState;
+  view(): ViewState;
+  dispose(): void;
+} {
   const keys = new Map<string, number>();
 
   const down = (e: KeyboardEvent): void => {
     if (e.code === 'KeyV' && !e.repeat) opts.onToggle();
-    if (!e.repeat) keys.set(e.code, ++pressCounter);
+    if (!e.repeat) keys.set(e.code, 1);
   };
   const up = (e: KeyboardEvent): void => {
     keys.delete(e.code);
@@ -35,32 +40,9 @@ export function bindInput(opts: {
   window.addEventListener('keyup', up);
   window.addEventListener('blur', onBlur);
 
-  let locked = false;
-  const onMouseMove = (e: MouseEvent): void => {
-    if (locked) opts.onLook(e.movementX, e.movementY);
-  };
-  const onClick = (): void => {
-    if (!locked) void opts.canvas.requestPointerLock();
-  };
-  const onLockChange = (): void => {
-    locked = document.pointerLockElement === opts.canvas;
-  };
-  opts.canvas.addEventListener('click', onClick);
-  document.addEventListener('mousemove', onMouseMove);
-  document.addEventListener('pointerlockchange', onLockChange);
-
-  function latest(codeA: string, codeB: string): number {
-    return Math.max(keys.get(codeA) ?? -1, keys.get(codeB) ?? -1);
-  }
-
   function move(): MoveState {
-    const rightOrder = latest('KeyD', 'ArrowRight');
-    const leftOrder = latest('KeyA', 'ArrowLeft');
-    const forwardOrder = latest('KeyW', 'ArrowUp');
-    const backOrder = latest('KeyS', 'ArrowDown');
-
-    const x = rightOrder > leftOrder ? 1 : leftOrder > rightOrder ? -1 : 0;
-    const z = forwardOrder > backOrder ? 1 : backOrder > forwardOrder ? -1 : 0;
+    const x = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+    const z = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
 
     return {
       x,
@@ -69,16 +51,35 @@ export function bindInput(opts: {
     };
   }
 
+  function view(): ViewState {
+    const leaning = keys.has('KeyE');
+
+    // Plain arrows turn the view; with E held, Left/Right lean instead.
+    const turnLeft = !leaning && keys.has('ArrowLeft') ? 1 : 0;
+    const turnRight = !leaning && keys.has('ArrowRight') ? 1 : 0;
+    const lookUp = !leaning && keys.has('ArrowUp') ? 1 : 0;
+    const lookDown = !leaning && keys.has('ArrowDown') ? 1 : 0;
+
+    let leanRight = 0;
+    if (leaning) {
+      if (keys.has('ArrowRight')) leanRight = 1;
+      else if (keys.has('ArrowLeft')) leanRight = -1;
+    }
+
+    return {
+      turnLeft: turnLeft - turnRight,
+      lookUp: lookUp - lookDown,
+      leanRight,
+    };
+  }
+
   return {
     move,
+    view,
     dispose() {
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', onBlur);
-      opts.canvas.removeEventListener('click', onClick);
-      document.removeEventListener('mousemove', onMouseMove);
-      document.removeEventListener('pointerlockchange', onLockChange);
-      if (locked) document.exitPointerLock();
     },
   };
 }
