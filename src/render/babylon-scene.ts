@@ -30,22 +30,29 @@ interface EntityNode {
  * and renders a frame. Models come from `MODEL_ASSETS` (see manifest).
  */
 export async function createBabylonRenderer(canvas: HTMLCanvasElement): Promise<Renderer> {
+  // WebGPU's swapchain is flaky on macOS (flashing, crash on resize, "destroyed
+  // texture" warnings, black frames); WebGL2 is clean. Default to WebGL2 and opt
+  // into WebGPU with ?webgpu=1 (for testing / once the swapchain issues resolve).
+  const wantWebGPU = new URLSearchParams(window.location.search).has('webgpu');
   let engine: AbstractEngine;
   let backend: 'webgpu' | 'webgl2' = 'webgl2';
-  try {
-    const webgpu = new WebGPUEngine(canvas);
-    // Bound the init so a hung adapter/swapchain can't leave the page stuck on
-    // "loading…" — fall back to WebGL2 instead.
-    await Promise.race([
-      webgpu.initAsync(),
-      new Promise<void>((_, reject) => {
-        setTimeout(() => reject(new Error('WebGPU init timed out')), 4000);
-      }),
-    ]);
-    engine = webgpu;
-    backend = 'webgpu';
-  } catch (err) {
-    console.warn('Babylon WebGPU unavailable, falling back to WebGL2:', err);
+  if (wantWebGPU) {
+    try {
+      const webgpu = new WebGPUEngine(canvas);
+      await Promise.race([
+        webgpu.initAsync(),
+        new Promise<void>((_, reject) => {
+          setTimeout(() => reject(new Error('WebGPU init timed out')), 4000);
+        }),
+      ]);
+      engine = webgpu;
+      backend = 'webgpu';
+    } catch (err) {
+      console.warn('Babylon WebGPU unavailable, falling back to WebGL2:', err);
+      engine = new Engine(canvas, true);
+      backend = 'webgl2';
+    }
+  } else {
     engine = new Engine(canvas, true);
     backend = 'webgl2';
   }

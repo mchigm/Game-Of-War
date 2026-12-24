@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Browser-only, peer-to-peer real-time infantry game. TypeScript + Vite, pnpm. P0–P5 implemented; **M1 (asset + audio pipeline)** adds the Babylon.js renderer (WebGPU→WebGL2), a Web Audio module, and `pnpm assets` (Pyxel art/audio export + placeholder models). Remaining: live WebRTC two-browser validation on a relay-reachable network; M2 (real authored models/textures); M3 (ship).
+Browser-only, peer-to-peer real-time infantry game. TypeScript + Vite, pnpm. P0–P5 implemented; **M1 (asset + audio pipeline)** adds the Babylon.js renderer (WebGL2, WebGPU opt-in), a Web Audio module, and `pnpm assets` (Pyxel art/audio export + placeholder models). Remaining: live WebRTC two-browser validation on a relay-reachable network; M2 (real authored models/textures); M3 (ship).
 
 Custom agents live in `.opencode/agents/` (auto-discovered). `artifact-dev` (`.opencode/agents/artifact-dev.md`, `mode: all`) is the specialist for developing game assets and features — delegate artifact/feature work to it.
 
@@ -20,7 +20,7 @@ No linter/formatter, CI, or backend config exists. Do not add tooling that impli
 ## Architecture constraints (already decided — do not "solve" these with a backend)
 
 - **Zero cost for the developer/distributor.** No app server, database, accounts service, or paid relay. Static PWA on GitHub Pages (or Cloudflare Pages); player identity is a WebCrypto keypair in IndexedDB; signaling via public relays (Trystero over Nostr is the intended default); STUN free; TURN only as a last-resort fallback within free quotas. Any proposal that needs an always-on server of ours is wrong for this repo.
-- **All compute and storage stay on player devices.** Simulation in Web Workers; WebGPU rendering with WebGL2 fallback. Nothing server-authoritative.
+- **All compute and storage stay on player devices.** Simulation in Web Workers; WebGL2 rendering (WebGPU opt-in via `?webgpu=1`). Nothing server-authoritative.
 - **Modes**: single-player needs no network; 5v5 is a WebRTC DataChannel host-authoritative star (host elected by device/RTT, with host migration on disconnect); global/server mode is a P2P gossip overlay with signed CRDT ops and volunteer anchor tabs — there is no canonical server.
 - **Cheating is out of scope for now.** Do not add anti-cheat or server validation. Keep signatures and hash chains for integrity/restore only.
 - **Save layers**: local-first IndexedDB + OPFS. Private resource stays local (encrypted backups may sit on friends' devices); friend history is a signed, append-only, hash-chained log synced by anti-entropy when both peers are online; global resource is signed CRDT ops merged deterministically. Call `navigator.storage.persist()`; storage may be evicted.
@@ -31,7 +31,7 @@ No linter/formatter, CI, or backend config exists. Do not add tooling that impli
 - `src/sim/` is pure simulation: no DOM, no timers, no implicit `Date.now()`. Advance only through `TickClock` (`src/sim/tick.ts`, 30 Hz) so behavior is independent of render rate and testable in Vitest's `node` environment.
 - Tests live next to code as `*.test.ts`. Vitest runs in the `node` environment by default and jsdom is not installed — keep sim tests DOM-free, or add a DOM environment deliberately if a test truly needs one.
 - TypeScript is strict with `verbatimModuleSyntax` (use `import type`), `noUncheckedIndexedAccess`, and `noUnusedLocals/Parameters`. Relative imports include the `.ts` extension (`allowImportingTsExtensions`).
-- Module boundaries: `src/core` (RNG, math, shared types), `src/sim` (pure deterministic rules/tick, multi-player capable, worker-transportable), `src/workers` (worker shells), `src/render` (renderer interface + `babylon-scene.ts` — Babylon.js WebGPU→WebGL2; the old `webgpu.ts`/`webgl2.ts`/`math.ts` are superseded but kept for reference), `src/audio` (Web Audio manager), `src/input` (keyboard/mouse, camera toggle), `src/storage` (identity, IndexedDB/OPFS, signed hash-chained logs, save export/import), `src/net` (Trystero session, host election, wire messages).
+- Module boundaries: `src/core` (RNG, math, shared types), `src/sim` (pure deterministic rules/tick, multi-player capable, worker-transportable), `src/workers` (worker shells), `src/render` (renderer interface + `babylon-scene.ts` — Babylon.js WebGL2 (WebGPU opt-in); the old `webgpu.ts`/`webgl2.ts`/`math.ts` are superseded but kept for reference), `src/audio` (Web Audio manager), `src/input` (keyboard/mouse, camera toggle), `src/storage` (identity, IndexedDB/OPFS, signed hash-chained logs, save export/import), `src/net` (Trystero session, host election, wire messages).
 - Storage byte types use `Bytes = Uint8Array<ArrayBuffer>` from `src/storage/hash.ts` (WebCrypto's `BufferSource` rejects `Uint8Array<ArrayBufferLike>` under the strict typed-array generics).
 - Identity private key is non-extractable ECDSA P-256; save exports are self-verifying (carry the public JWK) and reject tampered logs.
 - The main thread never mutates sim state; it reads the worker's snapshots and interpolates between the last two for rendering. All state changes happen in the sim worker via the message protocol in `src/sim/protocol.ts`.
@@ -39,7 +39,7 @@ No linter/formatter, CI, or backend config exists. Do not add tooling that impli
 
 ## Locked decisions (2026-12-23)
 
-- **Babylon.js runtime** (WebGPU engine with WebGL2 fallback) — revised from the earlier "thin custom renderer, no engine dependency" decision. The sim worker, storage, and networking layers are unchanged.
+- **Babylon.js runtime** (WebGL2 default, WebGPU opt-in via `?webgpu=1`) — revised from the earlier "thin custom renderer, no engine dependency" decision. The sim worker, storage, and networking layers are unchanged.
 - P0 (single-player slice) is built before any networking.
 - Global world must persist with zero player tabs open: volunteer anchors (always-on peer running the same code headless; 2+ for redundancy) plus an optional free-tier Cloudflare Durable Object snapshot seed as a dumb blob store (no game logic, swappable adapter).
 - Desktop-first: Chromium is the primary target; mobile is playable but not a performance target (WebGL2 = reduced quality).
@@ -74,7 +74,7 @@ No linter/formatter, CI, or backend config exists. Do not add tooling that impli
 
 ## Asset & audio pipeline (M1)
 
-- `src/render/babylon-scene.ts`: Babylon.js engine (WebGPU with WebGL2 fallback) conforming to the shared `Renderer` interface; `main.ts` keeps driving its own rAF + snapshot interpolation, this layer only positions one node per entity and calls `scene.render()`. Per-entity `model` (kind) loads `public/assets/models/<kind>.gltf` and falls back to a colored box.
+- `src/render/babylon-scene.ts`: Babylon.js engine (WebGL2 default, WebGPU opt-in via `?webgpu=1`) conforming to the shared `Renderer` interface; `main.ts` keeps driving its own rAF + snapshot interpolation, this layer only positions one node per entity and calls `scene.render()`. Per-entity `model` (kind) loads `public/assets/models/<kind>.gltf` and falls back to a colored box.
 - `src/audio/audio.ts`: renderer-independent Web Audio manager (`AudioManager` + singleton `audio`): decode OGG/MP3/WAV, looped music, one-shot SFX, volume/mute, unlocked on first user gesture. `M` toggles mute; pickup plays `pickup.wav`; `music.wav` loops.
 - `tools/`: `make-models.mjs` (placeholder `.gltf`: two-cube player, taller enemy, small item), `export-pyxel.py` (renders `pickup.wav`/`music.wav` + writes `assets-src/pyxel/netinfantry.pyxres`), `assets.mjs` (orchestrator; calls the env's Python by absolute path, conda is best-effort).
 - Known quirk: Babylon 9.40 WebGPU logs `[Frame 0] Destroyed texture used in a submit` warnings at startup (self-suppressing, non-functional; macOS swapchain). WebGL2 fallback is clean.

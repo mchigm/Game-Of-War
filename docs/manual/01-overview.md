@@ -10,7 +10,7 @@ simulation, rendering, storage, and networking run on the player's device.
 
 - **$0 developer cost** — no server, database, domain, or paid relay. Static
   PWA on Cloudflare Pages. Any proposal needing an always-on server is wrong.
-- **Local hardware** — simulation (Web Worker) and rendering (WebGPU→WebGL2)
+- **Local hardware** — simulation (Web Worker) and rendering (WebGL2, WebGPU opt-in)
   run entirely on the entering device.
 - **No anti-cheat** (this stage) — signatures/hash chains exist for integrity
   and restore only, not validation.

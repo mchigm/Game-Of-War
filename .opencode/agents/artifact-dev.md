@@ -10,7 +10,7 @@ implement engine features for this browser-only, peer-to-peer TypeScript game.
 ## What this project is
 
 Browser-only P2P infantry game (TypeScript + Vite + pnpm). Babylon.js renders
-(WebGPU with WebGL2 fallback); a 30 Hz simulation runs in a Web Worker; Trystero
+(WebGL2, WebGPU opt-in via `?webgpu=1`); a 30 Hz simulation runs in a Web Worker; Trystero
 handles WebRTC networking; saves are local-first (IndexedDB + OPFS + signed hash-chained
 logs); the global world is a signed CRDT. Pyxel (conda env `netinfantry-pyxel`) is the
 pixel-art/chiptune design sandbox.
@@ -92,7 +92,7 @@ typecheck/test/build output), (3) docs updated, (4) the commit made.
 
 - Copyright: never reproduce or embed a copyrighted melody or artwork — use CC0 or
   compose original work.
-- WebGPU may be unavailable: the game falls back to WebGL2 (expected); the
+- WebGL2 is the default renderer; WebGPU is opt-in via `?webgpu=1` (flaky on macOS); the
   `[Frame 0] Destroyed texture` Babylon warning is a known cosmetic macOS quirk.
 - If a test fails, re-run it in isolation (`pnpm vitest run <file>`) and read the
   assertion message before changing anything.

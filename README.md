@@ -8,7 +8,7 @@ Browser-only, peer-to-peer real-time infantry game. **Enter a URL and play** —
 
 P0–P5 implemented and unit-verified (57 tests), plus the asset pipeline and ship milestones:
 
-- **P0** — single-player slice: Babylon.js renderer (WebGPU with WebGL2 fallback), 30 Hz sim Web Worker, 1st/3rd-person camera, installable PWA.
+- **P0** — single-player slice: Babylon.js renderer (WebGL2, WebGPU opt-in), 30 Hz sim Web Worker, 1st/3rd-person camera, installable PWA.
 - **P1** — identity + saves: non-extractable ECDSA identity in IndexedDB, signed hash-chained event log, content-addressed OPFS blobs, self-verifying save export/import.
 - **P2** — 5v5 networking: Trystero (Nostr signaling) over WebRTC, host-authoritative star, deterministic host election, room codes, spectators.
 - **P3** — friend-history replication: anti-entropy (head exchange, missing-tail sync, deterministic fork resolution), AES-GCM encrypted backups pinned on friends, battery/Wi-Fi gating, bandwidth caps.
@@ -62,7 +62,7 @@ src/
   core/       seeded RNG, math
   sim/        pure deterministic 30 Hz world (multi-player), worker protocol
   workers/    sim Web Worker
-  render/     renderer interface + babylon-scene (Babylon.js WebGPU→WebGL2)
+  render/     renderer interface + babylon-scene (Babylon.js WebGL2, WebGPU opt-in)
   audio/      Web Audio manager (music + SFX, gesture-unlocked)
   input/      keyboard/mouse, camera toggle
   storage/    identity, IndexedDB + OPFS, signed logs, backups, save import/export

@@ -51,7 +51,8 @@ worker (sim.worker.ts)
 
 - `Renderer` interface: `{ backend, resize, render(frame), dispose }`.
 - `babylon-scene.ts` — the only active renderer:
-  - engine factory: `WebGPUEngine` → fall back to `new Engine(canvas)` (WebGL2).
+  - engine factory: `new Engine(canvas)` (WebGL2) by default; WebGPU opt-in via `?webgpu=1`
+    (flaky swapchain on macOS).
   - `UniversalCamera` positioned/targeted from `CameraPose` each frame (1st/3rd person).
   - hemisphere + directional light, ground.
   - loads each `MODEL_ASSETS[kind].file` once via `SceneLoader.ImportMeshAsync`, plays
