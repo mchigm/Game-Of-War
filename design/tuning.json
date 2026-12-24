@@ -1,7 +1,7 @@
 {
-  "playerSpeed": 6,
-  "sprintSpeed": 9,
-  "enemySpeed": 3,
+  "playerSpeed": 6.0,
+  "sprintSpeed": 9.0,
+  "enemySpeed": 3.0,
   "pickupRadius": 1.6,
   "enemyCount": 4,
   "itemCount": 6

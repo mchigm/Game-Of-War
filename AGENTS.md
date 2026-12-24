@@ -2,6 +2,8 @@
 
 Browser-only, peer-to-peer real-time infantry game. TypeScript + Vite, pnpm. P0–P5 implemented; **M1 (asset + audio pipeline)** adds the Babylon.js renderer (WebGPU→WebGL2), a Web Audio module, and `pnpm assets` (Pyxel art/audio export + placeholder models). Remaining: live WebRTC two-browser validation on a relay-reachable network; M2 (real authored models/textures); M3 (ship).
 
+Custom agents live in `.opencode/agents/` (auto-discovered). `artifact-dev` (`.opencode/agents/artifact-dev.md`, `mode: all`) is the specialist for developing game assets and features — delegate artifact/feature work to it.
+
 ## Commands
 
 Use pnpm (lockfile is `pnpm-lock.yaml`; `packageManager` pins pnpm). Toolchain: TypeScript 7.1.2, Vite 8.4.5, Vitest 5.1.2, no framework.
