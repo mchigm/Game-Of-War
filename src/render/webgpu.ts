@@ -96,6 +96,9 @@ export async function createWebGPURenderer(canvas: HTMLCanvasElement): Promise<R
     setMap() {
       // Superseded reference renderer — no map support.
     },
+    setDebugBoxes() {
+      // Superseded reference renderer — no debug boxes.
+    },
     resize(w, h) {
       context.configure({ device, format, alphaMode: 'opaque' });
       ensureDepth(w, h);

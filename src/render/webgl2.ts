@@ -47,6 +47,9 @@ export function createWebGL2Renderer(canvas: HTMLCanvasElement): Renderer {
     setMap() {
       // Superseded reference renderer — no map support.
     },
+    setDebugBoxes() {
+      // Superseded reference renderer — no debug boxes.
+    },
     resize() {
       gl.viewport(0, 0, canvas.width, canvas.height);
     },

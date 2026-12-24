@@ -11,6 +11,7 @@ import {
   type MapDef,
 } from './map.ts';
 import tuning from '../../design/tuning.json';
+import { hitboxesFor, type Aabb, type TransformedPart } from './hitbox.ts';
 
 const TICK_SECONDS = 1 / 30;
 // Gameplay tuning shared with the Pyxel sandbox (design/tuning.json) —
@@ -105,6 +106,13 @@ export class World {
 
   get currentTick(): number {
     return this.tick;
+  }
+
+  /** Humanoid hitboxes for an entity — players and enemies share the same layout. */
+  hitboxesForEntity(id: number): { parts: TransformedPart[]; collision: Aabb } | null {
+    const e = this.entities.get(id);
+    if (!e || !e.alive) return null;
+    return hitboxesFor({ x: e.x, y: e.y, z: e.z, yaw: e.yaw });
   }
 
   /** Total pickups across all players. */

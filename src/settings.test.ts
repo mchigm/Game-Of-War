@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
   clampFactor,
+  DEFAULT_DEBUG_SETTINGS,
   DEFAULT_IM_SETTINGS,
   DEFAULT_KEYBINDINGS,
   DEFAULT_MOVEMENT_SETTINGS,
   DEFAULT_VIEW_SETTINGS,
   keyLabel,
+  loadDebugSettings,
   loadImSettings,
   loadKeybindings,
   loadMovementSettings,
   loadViewSettings,
+  sanitizeDebugSettings,
   sanitizeImSettings,
   sanitizeKeybindings,
   sanitizeMovementSettings,
@@ -93,6 +96,24 @@ describe('keybindings + IM settings', () => {
     expect(keyLabel('ArrowUp')).toBe('↑');
     expect(keyLabel('ShiftLeft')).toBe('Shift');
     expect(keyLabel('Space')).toBe('Space');
+  });
+});
+
+describe('debug settings', () => {
+  it('defaults to no debug overlays', () => {
+    expect(DEFAULT_DEBUG_SETTINGS.showCollision).toBe(false);
+    expect(sanitizeDebugSettings({ showCollision: true }).showCollision).toBe(true);
+    expect(sanitizeDebugSettings({ showCollision: 'yes' }).showCollision).toBe(false);
+  });
+
+  it('loads defaults when storage is broken, values when valid', () => {
+    const broken = { getItem: () => { throw new Error('denied'); }, setItem: () => undefined } as unknown as Storage;
+    expect(loadDebugSettings(broken).showCollision).toBe(false);
+    const valid = {
+      getItem: () => JSON.stringify({ showCollision: true }),
+      setItem: () => undefined,
+    } as unknown as Storage;
+    expect(loadDebugSettings(valid).showCollision).toBe(true);
   });
 });
 

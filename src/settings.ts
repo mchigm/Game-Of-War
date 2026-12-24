@@ -254,3 +254,39 @@ export function saveImSettings(settings: ImSettings, storage: Storage = window.l
     // storage full/blocked — settings stay session-only
   }
 }
+
+// ---------------------------------------------------------------------------
+// Debug settings (developer toggles).
+// ---------------------------------------------------------------------------
+
+export interface DebugSettings {
+  /** Render the whole-body collision boxes (not the body-part hitboxes). */
+  showCollision: boolean;
+}
+
+export const DEFAULT_DEBUG_SETTINGS: DebugSettings = { showCollision: false };
+
+export function sanitizeDebugSettings(raw: unknown): DebugSettings {
+  const r = (raw ?? {}) as Partial<DebugSettings>;
+  return { showCollision: r.showCollision === true };
+}
+
+const DEBUG_STORAGE_KEY = 'netinfantry.debugSettings';
+
+export function loadDebugSettings(storage: Storage = window.localStorage): DebugSettings {
+  try {
+    const raw = storage.getItem(DEBUG_STORAGE_KEY);
+    if (raw) return sanitizeDebugSettings(JSON.parse(raw) as unknown);
+  } catch {
+    // corrupted/blocked storage → defaults
+  }
+  return { ...DEFAULT_DEBUG_SETTINGS };
+}
+
+export function saveDebugSettings(settings: DebugSettings, storage: Storage = window.localStorage): void {
+  try {
+    storage.setItem(DEBUG_STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    // storage full/blocked — settings stay session-only
+  }
+}
