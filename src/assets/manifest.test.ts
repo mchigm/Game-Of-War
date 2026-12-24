@@ -15,10 +15,10 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 
 describe('asset manifest (drop-in contract)', () => {
   it('generated catalog covers the assets-src/ folder', () => {
-    for (const dir of ['audio', 'models', 'ui'] as const) {
+    for (const dir of ['audio', 'models', 'ui', 'maps'] as const) {
       expect(ASSET_FILES[dir].length, `assets-src/${dir} is empty — run \`pnpm assets\``).toBeGreaterThan(0);
       for (const file of ASSET_FILES[dir]) {
-        const path = join(root, 'public', 'assets', dir, file);
+        const path = join(root, 'public', dir === 'maps' ? 'maps' : 'assets/' + dir, file);
         expect(existsSync(path), `assets-src/${dir}/${file} not synced to ${path} — run \`pnpm assets\``).toBe(true);
       }
     }

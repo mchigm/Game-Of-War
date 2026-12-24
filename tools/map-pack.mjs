@@ -1,17 +1,19 @@
 #!/usr/bin/env node
 /**
- * Pack a map source folder into a `.gowmap` archive.
+ * Pack a map source folder into a `.gowmap` archive in the drop-in asset
+ * folder, then sync it to public/maps/ via the asset scanner.
  *
  *   pnpm map:pack <map-id>
  *
  * Reads  design/maps/<id>/manifest.json  (required)
  *        design/maps/<id>/map.json       (required — MapDef as JSON, tiles = hex string)
  *        design/maps/<id>/generation.txt (optional)
- * Writes public/maps/<id>.gowmap
+ * Writes assets-src/maps/<id>.gowmap, copied to public/maps/<id>.gowmap.
  */
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { zipSync, strToU8 } from 'fflate';
+import { scanAssets } from './scan-assets.mjs';
 
 const root = process.cwd();
 const MAX_FILE_BYTES = 0.5 * 1024 * 1024 * 1024;
@@ -60,9 +62,14 @@ for (const [p, data] of Object.entries(files)) {
 }
 
 const bytes = zipSync(files, { level: 6 });
-const outDir = resolve(root, 'public/maps');
+const outDir = resolve(root, 'assets-src/maps');
 mkdirSync(outDir, { recursive: true });
 const outPath = resolve(outDir, `${id}.gowmap`);
 writeFileSync(outPath, bytes);
 console.log(`wrote ${outPath} (${bytes.length} bytes)`);
 for (const [p, data] of Object.entries(files)) console.log(`  ${p}: ${data.length} bytes`);
+
+// Sync the drop-in asset folder (assets-src/maps → public/maps, plus the
+// manifest/precache bookkeeping).
+await scanAssets({ verbose: false });
+console.log('synced public/maps/ via the asset scanner');

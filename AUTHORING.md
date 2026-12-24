@@ -9,6 +9,7 @@ assets-src/
   audio/    ← BGM/SFX (music.*, pickup.*, adventure.mp3, legacy stems, …)
   models/   ← player/enemy/item .gltf or .glb
   ui/       ← PNG atlases (hud-atlas.png)
+  maps/     ← packed .gowmap archives (map:pack writes them here)
   pyxel/    ← editable .pyxres resources (Pyxel editor + the design sandbox)
 ```
 
@@ -122,9 +123,10 @@ A map is authored as a folder under `design/maps/<id>/` with three files, then p
 - `tiles` is a compact hex string, row-major, one char per cell; tile ids `0` floor,
   `1` wall, `2` cover, `3` water (0–f reserved for future tile kinds).
 - `spawns` holds world-space `[x, z]` start points: `players` (indexed by slot), `enemies`, `items`.
-- `pnpm map:pack <id>` validates and zips the folder to `public/maps/<id>.gowmap`
-  (runtime reads it via `src/sim/gowmap.ts`). Dimensions are capped at 32768²; each
-  entry must stay ≤ 0.5 GB.
+- `pnpm map:pack <id>` validates and zips the folder to `assets-src/maps/<id>.gowmap`,
+  then syncs it to `public/maps/<id>.gowmap` via the asset scanner (the same drop-in
+  path as audio/models/ui — the dev plugin also picks up dropped `.gowmap` files).
+  Dimensions are capped at 32768²; each entry must stay ≤ 0.5 GB.
 
 ### Editing in the Pyxel sandbox
 

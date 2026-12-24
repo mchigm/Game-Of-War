@@ -19,6 +19,12 @@ import { WorldGossip } from "./world/gossip.ts";
 import { audio } from "./audio/audio.ts";
 import { ASSET_FILES, AUDIO_ASSETS, MODEL_ASSETS } from "./assets/manifest.ts";
 import { closeIm, initIm, isImOpen, toggleIm, IM_TABS } from "./menu/im.ts";
+import {
+  loadViewSettings,
+  saveViewSettings,
+  SENSITIVITY_MAX,
+  SENSITIVITY_MIN,
+} from "./settings.ts";
 import { createOp } from "./world/crdt.ts";
 import { importPublicKey, signPayload } from "./storage/identity.ts";
 import { createNetworkMonitor, createReplicationGuard } from "./net/network.ts";
@@ -61,6 +67,8 @@ const SCALE: Record<EntityKind, number> = { player: 1, enemy: 1, item: 0.35 };
 /** Keyboard view-control rates (rad/s): arrows turn/look, E+arrows lean. */
 const VIEW_YAW_RATE = 2.4;
 const VIEW_PITCH_RATE = 1.6;
+/** View prefs (invert axes + sensitivity), persisted in localStorage. */
+const viewSettings = loadViewSettings();
 
 type Mode = "local" | "host" | "client";
 const MAX_PLAYERS = 10;
@@ -286,7 +294,7 @@ function updateDiag(): void {
   const audioState = audio.isUnlocked ? (audio.isMuted ? "muted" : "on") : "locked";
   const musicLabel = audio.customMusicName ? ` (${audio.customMusicName})` : "";
   const assetCount =
-    ASSET_FILES.audio.length + ASSET_FILES.models.length + ASSET_FILES.ui.length;
+    ASSET_FILES.audio.length + ASSET_FILES.models.length + ASSET_FILES.ui.length + ASSET_FILES.maps.length;
   diagBox.textContent =
     `backend ${renderer?.backend ?? "—"} | gpu ${gpuInfo} | fps ${fps} | ` +
     `quality ${qualityScale.toFixed(2)} | mode ${mode} | self ${selfPlayerId} | peers ${session?.peerIds.length ?? 0} | ` +
@@ -592,14 +600,25 @@ function frame(now: number): void {
   frameEma = frameEma * 0.9 + Math.min(dt, 200) * 0.1;
   adjustQuality(now);
 
-  // Arrow keys steer the view; E + Left/Right leans it. Rates are rad/s.
-  // (Frozen while the integrated menu is open — the game is paused.)
+  // Arrow keys steer the view; E + Left/Right leans it. Base rates are rad/s,
+  // scaled by the Settings sliders (overall × per-direction) and flipped by the
+  // invert options. (Frozen while the integrated menu is open — game paused.)
   if (!paused) {
-    const view = input.view();
+    const v = input.view();
     const dtSec = dt / 1000;
-    if (view.turnLeft !== 0) camera.addYaw(view.turnLeft * VIEW_YAW_RATE * dtSec);
-    if (view.lookUp !== 0) camera.addPitch(view.lookUp * VIEW_PITCH_RATE * dtSec);
-    camera.setLean(lerp(camera.lean, view.leanRight, Math.min(1, dtSec * 10)));
+    const sens = viewSettings.sensitivity;
+    if (v.turnLeft !== 0) {
+      // Screen-right is +yaw in the renderer, so turning LEFT is negative yaw.
+      const dir = v.turnLeft > 0 ? sens.left : sens.right;
+      const rate = VIEW_YAW_RATE * sens.overall * dir;
+      camera.addYaw(v.turnLeft * rate * (viewSettings.invertX ? 1 : -1) * dtSec);
+    }
+    if (v.lookUp !== 0) {
+      const dir = v.lookUp > 0 ? sens.up : sens.down;
+      const rate = VIEW_PITCH_RATE * sens.overall * dir;
+      camera.addPitch(v.lookUp * rate * (viewSettings.invertY ? -1 : 1) * dtSec);
+    }
+    camera.setLean(lerp(camera.lean, v.leanRight, Math.min(1, dtSec * 10)));
   }
 
   if (!paused && now - lastSent >= TICK_MS) {
@@ -756,6 +775,92 @@ async function start(): Promise<void> {
       musicBtn.textContent = "Music…";
       musicBtn.addEventListener("click", () => musicInput.click());
       panel.appendChild(musicBtn);
+
+      panel.appendChild(section("View"));
+
+      // Invert toggles (state shown with a ✓ prefix).
+      const toggle = (label: string, initial: boolean, apply: (on: boolean) => void): void => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        const set = (on: boolean): void => {
+          btn.textContent = `${on ? "✓ " : ""}${label}`;
+        };
+        set(initial);
+        btn.addEventListener("click", () => {
+          const next = !btn.textContent.startsWith("✓");
+          set(next);
+          apply(next);
+        });
+        panel.appendChild(btn);
+      };
+      toggle("Invert left/right", viewSettings.invertX, (on) => {
+        viewSettings.invertX = on;
+        saveViewSettings(viewSettings);
+      });
+      toggle("Invert up/down", viewSettings.invertY, (on) => {
+        viewSettings.invertY = on;
+        saveViewSettings(viewSettings);
+      });
+
+      // Sensitivity sliders: overall × per-direction; the readout shows the
+      // effective rad/s (base rate × overall × direction), updated live.
+      const displays: Array<{ span: HTMLSpanElement; text: () => string }> = [];
+      const refreshDisplays = (): void => {
+        for (const d of displays) d.span.textContent = d.text();
+      };
+      const slider = (
+        label: string,
+        initial: number,
+        onChange: (v: number) => void,
+        text: () => string,
+      ): void => {
+        const row = document.createElement("label");
+        row.style.cssText =
+          "display:flex;gap:8px;align-items:center;color:#dfe6ee;font:12px system-ui,sans-serif;";
+        const name = document.createElement("span");
+        name.style.width = "96px";
+        name.textContent = label;
+        const input = document.createElement("input");
+        input.type = "range";
+        input.min = String(SENSITIVITY_MIN);
+        input.max = String(SENSITIVITY_MAX);
+        input.step = "0.05";
+        input.value = String(initial);
+        input.style.flex = "1";
+        const value = document.createElement("span");
+        value.style.width = "64px";
+        value.style.textAlign = "right";
+        displays.push({ span: value, text });
+        input.addEventListener("input", () => {
+          onChange(Number(input.value));
+          refreshDisplays();
+        });
+        row.append(name, input, value);
+        panel.appendChild(row);
+      };
+
+      const sens = viewSettings.sensitivity;
+      slider("Overall ×", sens.overall, (v) => {
+        sens.overall = v;
+        saveViewSettings(viewSettings);
+      }, () => `${sens.overall.toFixed(2)}×`);
+      slider("Turn left", sens.left, (v) => {
+        sens.left = v;
+        saveViewSettings(viewSettings);
+      }, () => `${(VIEW_YAW_RATE * sens.overall * sens.left).toFixed(2)} rad/s`);
+      slider("Turn right", sens.right, (v) => {
+        sens.right = v;
+        saveViewSettings(viewSettings);
+      }, () => `${(VIEW_YAW_RATE * sens.overall * sens.right).toFixed(2)} rad/s`);
+      slider("Look up", sens.up, (v) => {
+        sens.up = v;
+        saveViewSettings(viewSettings);
+      }, () => `${(VIEW_PITCH_RATE * sens.overall * sens.up).toFixed(2)} rad/s`);
+      slider("Look down", sens.down, (v) => {
+        sens.down = v;
+        saveViewSettings(viewSettings);
+      }, () => `${(VIEW_PITCH_RATE * sens.overall * sens.down).toFixed(2)} rad/s`);
+      refreshDisplays();
 
       panel.appendChild(section("Game"));
 

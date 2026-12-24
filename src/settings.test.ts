@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import {
+  clampFactor,
+  DEFAULT_VIEW_SETTINGS,
+  loadViewSettings,
+  sanitizeViewSettings,
+} from './settings.ts';
+
+describe('view settings', () => {
+  it('defaults to no inversion and unity sensitivity', () => {
+    expect(DEFAULT_VIEW_SETTINGS.invertX).toBe(false);
+    expect(DEFAULT_VIEW_SETTINGS.invertY).toBe(false);
+    for (const key of ['overall', 'up', 'down', 'left', 'right'] as const) {
+      expect(DEFAULT_VIEW_SETTINGS.sensitivity[key]).toBe(1);
+    }
+  });
+
+  it('clamps sensitivity factors into range', () => {
+    expect(clampFactor(99)).toBe(3);
+    expect(clampFactor(0.001)).toBe(0.1);
+    expect(clampFactor(Number.NaN)).toBe(1);
+    expect(clampFactor(1.5)).toBe(1.5);
+  });
+
+  it('sanitizes partial/corrupted data', () => {
+    const s = sanitizeViewSettings({ invertX: true, sensitivity: { left: 99, overall: 'x' } });
+    expect(s.invertX).toBe(true);
+    expect(s.invertY).toBe(false);
+    expect(s.sensitivity.left).toBe(3);
+    expect(s.sensitivity.overall).toBe(1);
+    expect(s.sensitivity.down).toBe(1);
+  });
+
+  it('loads defaults when storage is missing or broken, values when valid', () => {
+    const denied = { getItem: () => { throw new Error('denied'); }, setItem: () => undefined } as unknown as Storage;
+    expect(loadViewSettings(denied).sensitivity.overall).toBe(1);
+    const corrupt = { getItem: () => '{nope', setItem: () => undefined } as unknown as Storage;
+    expect(loadViewSettings(corrupt).invertX).toBe(false);
+    const valid = {
+      getItem: () => JSON.stringify({ invertX: true, sensitivity: { up: 2 } }),
+      setItem: () => undefined,
+    } as unknown as Storage;
+    const loaded = loadViewSettings(valid);
+    expect(loaded.invertX).toBe(true);
+    expect(loaded.sensitivity.up).toBe(2);
+    expect(loaded.sensitivity.overall).toBe(1);
+  });
+});

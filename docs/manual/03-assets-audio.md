@@ -57,7 +57,7 @@ automatically. `manifest.test.ts` fails if a referenced file is missing.
 
 | Script | What it does |
 |---|---|
-| `tools/scan-assets.mjs` | scans `assets-src/{audio,models,ui}` → copies to `public/assets/`, regenerates `manifest.generated.ts` + `sw.js` precache (also run by the Vite dev plugin on every change) |
+| `tools/scan-assets.mjs` | scans `assets-src/{audio,models,ui,maps}` → copies to `public/assets/` + `public/maps/`, regenerates `manifest.generated.ts` + `sw.js` precache (also run by the Vite dev plugin on every change) |
 | `tools/make-models.mjs` | generates the placeholder `.gltf` (two-cube player, enemy, item) into `assets-src/models/` |
 | `tools/export-pyxel.py` | renders Pyxel chiptune → WAV (+ `legacy_*` stems) into `assets-src/audio/`, writes `.pyxres`, exports the image bank → PNG |
 | `tools/assets.mjs` | orchestrator for `pnpm assets` (models + Pyxel; conda is best-effort; ends with a scan) |
