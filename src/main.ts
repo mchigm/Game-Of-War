@@ -14,7 +14,7 @@ import type { NetSnapshot } from "./net/messages.ts";
 import { createPeerBindings, type PeerBindings } from "./net/bindings.ts";
 import { WorldGossip } from "./world/gossip.ts";
 import { audio } from "./audio/audio.ts";
-import { AUDIO_ASSETS } from "./assets/manifest.ts";
+import { AUDIO_ASSETS, MODEL_ASSETS } from "./assets/manifest.ts";
 import { createOp } from "./world/crdt.ts";
 import { importPublicKey, signPayload } from "./storage/identity.ts";
 import { createNetworkMonitor, createReplicationGuard } from "./net/network.ts";
@@ -230,9 +230,11 @@ function adjustQuality(): void {
 function updateDiag(): void {
   if (!diagVisible) return;
   const fps = frameEma > 0 ? Math.round(1000 / frameEma) : 0;
+  const audioState = audio.isUnlocked ? (audio.isMuted ? "muted" : "on") : "locked";
   diagBox.textContent =
     `backend ${renderer?.backend ?? "—"} | gpu ${gpuInfo} | fps ${fps} | ` +
     `quality ${qualityScale.toFixed(2)} | mode ${mode} | peers ${session?.peerIds.length ?? 0} | ` +
+    `models ${Object.keys(MODEL_ASSETS).length} | audio ${audioState} | ` +
     `events ${storage.privateEventCount} | id ${storage.identity?.fingerprint.slice(0, 12) ?? "—"} | no telemetry`;
 }
 
@@ -553,7 +555,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 }
 
-if ("serviceWorker" in navigator) {
+if ("serviceWorker" in navigator && !import.meta.env.DEV) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("/sw.js").catch(() => undefined);
   });

@@ -12,8 +12,8 @@ import {
   Vector3,
   type AbstractEngine,
 } from '@babylonjs/core';
-// Side-effect import: registers the file loaders (incl. glTF).
-import '@babylonjs/loaders';
+import { RegisterGLTFFileLoader } from '@babylonjs/loaders/glTF/glTFFileLoader.pure';
+import { RegisterGLTF2Loader } from '@babylonjs/loaders/glTF/2.0/glTFLoader.pure';
 import { WebGPUEngine } from '@babylonjs/core/Engines/webgpuEngine';
 import { MODEL_ASSETS, MODEL_BASE_URL } from '../assets/manifest.ts';
 import type { Renderer, RenderEntity, RenderFrame } from './renderer.ts';
@@ -57,6 +57,11 @@ export async function createBabylonRenderer(canvas: HTMLCanvasElement): Promise<
   const groundMat = new StandardMaterial('groundMat', scene);
   groundMat.diffuseColor = new Color3(0.12, 0.15, 0.2);
   ground.material = groundMat;
+
+  // Register the base glTF 2.0 loader (no extensions) to keep the bundle small.
+  // Models must be exported without Draco/KTX2/meshopt compression (see AUTHORING.md).
+  RegisterGLTFFileLoader();
+  RegisterGLTF2Loader();
 
   // Load the entity models (non-fatal: boxes remain as placeholders).
   const modelRoots = new Map<string, TransformNode>();

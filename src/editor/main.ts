@@ -21,7 +21,8 @@ import {
   type Material,
   type Node,
 } from '@babylonjs/core';
-import '@babylonjs/loaders';
+import { RegisterGLTFFileLoader } from '@babylonjs/loaders/glTF/glTFFileLoader.pure';
+import { RegisterGLTF2Loader } from '@babylonjs/loaders/glTF/2.0/glTFLoader.pure';
 import { GLTF2Export } from '@babylonjs/serializers/glTF/2.0';
 
 const canvasEl = document.querySelector<HTMLCanvasElement>('#stage');
@@ -45,6 +46,8 @@ const statusBox: HTMLDivElement = statusEl;
 const engine = new Engine(canvas, true);
 const scene = new Scene(engine);
 scene.clearColor = new Color3(0.12, 0.14, 0.18).toColor4(1);
+RegisterGLTFFileLoader();
+RegisterGLTF2Loader();
 
 // Helpers (not part of the model): excluded from export via shouldExportNode.
 const helpers = new Set<Node>();

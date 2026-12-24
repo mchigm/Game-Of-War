@@ -77,6 +77,12 @@ No linter/formatter, CI, or backend config exists. Do not add tooling that impli
 - `tools/`: `make-models.mjs` (placeholder `.gltf`: two-cube player, taller enemy, small item), `export-pyxel.py` (renders `pickup.wav`/`music.wav` + writes `assets-src/pyxel/netinfantry.pyxres`), `assets.mjs` (orchestrator; calls the env's Python by absolute path, conda is best-effort).
 - Known quirk: Babylon 9.40 WebGPU logs `[Frame 0] Destroyed texture used in a submit` warnings at startup (self-suppressing, non-functional; macOS swapchain). WebGL2 fallback is clean.
 
+## M3 ship
+
+- `public/sw.js`: cache-first for `/assets/*` + `/icons/*` (immutable), network-first for navigations, precache list synced with the manifest (`manifest.test.ts` checks it). Registered only in production (`!import.meta.env.DEV`).
+- Bundle: only the base glTF 2.0 loader is registered (`RegisterGLTFFileLoader`/`RegisterGLTF2Loader`), not the full `@babylonjs/loaders` barrel — drops OBJ/STL/glTF1 + KTX2/Draco/gaussian-splatting. Remaining cost is Babylon core ≈ 1.6 MB gzip (documented).
+- `pnpm deploy` = `wrangler pages deploy dist` (needs Cloudflare auth — manual step).
+
 ## Pyxel design sandbox
 
 - `pyxel-prototype/` is a Python/Pyxel **design sandbox** (conda env `netinfantry-pyxel`), not part of the TS build. Run it with `conda run -n netinfantry-pyxel python pyxel-prototype/main.py` (window, Q/ESC quits) or `... --smoke` (headless self-test). Design findings port into `src/sim` / `src/render`; the shipped game remains the browser TS build.

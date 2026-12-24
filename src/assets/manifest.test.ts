@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -27,5 +27,15 @@ describe('asset manifest (drop-in contract)', () => {
     expect(new Set(models).size).toBe(models.length);
     expect(new Set(audio).size).toBe(audio.length);
     for (const f of [...models, ...audio]) expect(f.length).toBeGreaterThan(0);
+  });
+
+  it('service worker precaches every manifest asset', () => {
+    const sw = readFileSync(join(root, 'public', 'sw.js'), 'utf8');
+    for (const asset of Object.values(MODEL_ASSETS)) {
+      expect(sw, `sw.js PRECACHE missing model ${asset.file}`).toContain(asset.file);
+    }
+    for (const asset of Object.values(AUDIO_ASSETS)) {
+      expect(sw, `sw.js PRECACHE missing audio ${asset.file}`).toContain(asset.file);
+    }
   });
 });

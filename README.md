@@ -4,7 +4,7 @@ Browser-only, peer-to-peer real-time infantry game. **Enter a URL and play** —
 
 ## Status
 
-P0–P5 implemented and unit-verified (53 tests), plus **M1 — asset & audio pipeline**:
+P0–P5 implemented and unit-verified (57 tests), plus the asset pipeline and ship milestones:
 
 - **P0** — single-player slice: Babylon.js renderer (WebGPU with WebGL2 fallback), 30 Hz sim Web Worker, 1st/3rd-person camera, installable PWA.
 - **P1** — identity + saves: non-extractable ECDSA identity in IndexedDB, signed hash-chained event log, content-addressed OPFS blobs, self-verifying save export/import.
@@ -13,8 +13,10 @@ P0–P5 implemented and unit-verified (53 tests), plus **M1 — asset & audio pi
 - **P4** — global persistent world: signed CRDT ops (LWW/G-counter/OR-set), sector sharding, gossip overlay, anchor nodes + free-tier Durable Object snapshot seed.
 - **P5** — polish: free STUN / optional free-quota TURN, auto-quality resolution scaling, telemetry-free diagnostics (`I`), mobile layout.
 - **M1** — asset & audio pipeline: `pnpm assets` (placeholder `.gltf` models + Pyxel chiptune WAVs), Web Audio (music + SFX), Babylon renders entity models.
+- **M2** — asset manifest + authoring contract: `src/assets/manifest.ts` (single source of truth), per-channel music stems, Pyxel art export, offline `.glb` model editor.
+- **M3** — ship: cache-first service worker (precached assets), trimmed glTF loader, diagnostics (models/audio), deploy script.
 
-Remaining: live two-browser WebRTC validation (needs a network with reachable Nostr relays); M2 (real authored models/textures); M3 (ship); Cloudflare Pages deployment.
+Remaining: live two-browser WebRTC validation (needs a network with reachable Nostr relays); Cloudflare Pages deployment (`pnpm deploy`, needs a Cloudflare account).
 
 ## Commands
 
@@ -28,6 +30,7 @@ pnpm test         # vitest run (all tests)
 pnpm build        # typecheck + production build → dist/
 pnpm assets       # regenerate placeholder models + Pyxel chiptune WAVs
 pnpm pyxel:edit   # open the Pyxel pixel-art/chiptune editor on the repo resource
+pnpm deploy       # wrangler pages deploy dist (needs a Cloudflare account)
 ```
 
 Dev tools (served by `pnpm dev`):

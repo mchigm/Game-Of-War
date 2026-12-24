@@ -26,8 +26,9 @@ missing, so the contract is enforced.
 
 - Author in **Blender** (free, offline) or **PlayCanvas Editor** / **Babylon Editor**.
   Export **glTF 2.0** (`.glb` preferred; `.gltf` with embedded buffer also works).
-  If you export a `.glb`, update `MODEL_ASSETS[kind].file` in `src/assets/manifest.ts`
-  to match the filename.
+  **Do not use Draco/KTX2/meshopt compression** — the runtime registers only the base
+  glTF 2.0 loader to keep the bundle small. If you export a `.glb`, update
+  `MODEL_ASSETS[kind].file` in `src/assets/manifest.ts` to match the filename.
 - Model at **natural size** (unit cube ≈ 1 world unit); the engine scales entities
   (`SCALE` in `src/main.ts`).
 - Origin at the model's feet (so yaw/scale behave); Y-up; +Z forward to match the sim.
