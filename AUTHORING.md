@@ -1,10 +1,22 @@
 # Authoring assets — drop-in contract
 
-The engine reads everything from `src/assets/manifest.ts` (`MODEL_ASSETS`,
-`AUDIO_ASSETS`) and looks for files under `public/assets/`. Author the source in
-`assets-src/` (or external tools), run `pnpm assets`, and the files land where the
-manifest expects them. The `manifest.test.ts` test fails if a referenced file is
-missing, so the contract is enforced.
+The engine reads everything from `src/assets/manifest.ts`, which derives from the
+generated catalog `src/assets/manifest.generated.ts` — produced by scanning the
+single drop-in asset folder:
+
+```
+assets-src/
+  audio/    ← BGM/SFX (music.*, pickup.*, adventure.mp3, legacy stems, …)
+  models/   ← player/enemy/item .gltf or .glb
+  ui/       ← PNG atlases (hud-atlas.png)
+  pyxel/    ← editable .pyxres resources (Pyxel editor + the design sandbox)
+```
+
+Drop a file in, run `pnpm assets` (or restart `pnpm dev` — the Vite plugin
+re-scans on every change and reloads), and the scanner copies it to
+`public/assets/`, regenerates the manifest and the service-worker precache.
+`manifest.test.ts` fails if a referenced file is missing, so the contract is
+enforced.
 
 ## Opening the editors
 
@@ -16,7 +28,7 @@ missing, so the contract is enforced.
 | **Blender** (offline 3D modelling) | blender.org → model + UV-unwrap → **File → Export → glTF 2.0 (.glb)** with animations/materials |
 | **DAW** (music editing) | REAPER/Logic/GarageBand/LMMS/FL Studio — import the WAV stems (below) |
 
-## 3D models (`public/assets/models/<kind>.gltf` / `.glb`)
+## 3D models (`assets-src/models/<kind>.gltf` / `.glb`)
 
 | Entity | Manifest key | File |
 |---|---|---|
@@ -34,8 +46,9 @@ missing, so the contract is enforced.
 - Origin at the model's feet (so yaw/scale behave); Y-up; +Z forward to match the sim.
 - Animations: any glTF animation is auto-played looped on load. Add names to
   `MODEL_ASSETS[kind].animations` as you add them (walk/idle switching is a follow-up).
-- To swap in yours: overwrite `assets-src/models/<kind>.glb` → `pnpm assets` (or drop
-  directly into `public/assets/models/`).
+- To swap in yours: overwrite `assets-src/models/<kind>.glb` → `pnpm assets`. The
+  scanner resolves each entity by filename prefix (`player.*`, `enemy.*`, `item.*`),
+  so no manifest edits are needed.
 
 ## Textures
 
@@ -43,9 +56,9 @@ missing, so the contract is enforced.
   model editor's material tools). Reference them from the `.glb` material.
 - For **16-colour pixel art** (HUD icons, decals, sprites), draw in the **Pyxel editor**
   (`pyxel edit assets-src/pyxel/netinfantry.pyxres`) → `pnpm assets` exports the image
-  bank to `public/assets/ui/hud-atlas.png`.
+  bank to `assets-src/ui/hud-atlas.png`.
 
-## Music & SFX (`public/assets/audio/`)
+## Music & SFX (`assets-src/audio/`)
 
 | Manifest key | File (current) | Source |
 |---|---|---|
@@ -54,27 +67,39 @@ missing, so the contract is enforced.
 
 The shipped BGM is a **CC0** track so it can be used/redistributed freely (no
 attribution required, though crediting is polite). A Pyxel-rendered chiptune loop
-(`music.wav`) is also in `public/assets/audio/` as an alternative — point
-`AUDIO_ASSETS.music.file` at whichever you prefer.
+(`legacy_music.wav`, with `legacy_music_bass.wav` / `legacy_music_melody.wav`
+stems) is also in `assets-src/audio/` as an alternative.
+
+**BGM auto-pick (drop-in contract)**: the scanner resolves the BGM as the first
+existing file of `music.mp3` → `music.ogg` → `music.wav` → `adventure.mp3` →
+`adventure.ogg` → `adventure.wav`. So dropping your own `music.mp3` (or renaming
+your track to `music.*`) into `assets-src/audio/` swaps the BGM — no code edits.
+The SFX resolves `pickup.wav` → `pickup.mp3` → `pickup.ogg`.
 
 Formats: MP3 is the safe universal choice (`decodeAudioData` in Chrome/Firefox/**Safari**);
 Safari cannot decode Ogg Vorbis/Opus. If you replace the track, export MP3 (or WAV).
 
-Workflow for your own music: compose in Pyxel → `pnpm assets` renders `music.wav` +
-stems `music_bass.wav` / `music_melody.wav` → import stems into a **DAW**, edit/mix/master,
-export MP3 → drop into `public/assets/audio/` and set `AUDIO_ASSETS.music.file`.
+Workflow for your own music: compose in Pyxel (save the `.pyxres` in
+`assets-src/pyxel/`) → `pnpm assets` renders `legacy_music.wav` + stems → import
+stems into a **DAW**, edit/mix/master, export MP3 → drop it into
+`assets-src/audio/` as `music.mp3`. (Or press `O` / drag-and-drop an MP3 in-game
+to audition a track without touching the shipped assets.)
 
 The engine decodes WAV/OGG/MP3 via Web Audio; audio unlocks on the first user
 gesture (autoplay policy). To play an audio file inside the **Pyxel sandbox** instead:
-`pyxel.sounds[n].pcm("public/assets/audio/adventure.mp3")`.
+`pyxel.sounds[n].pcm("assets-src/audio/adventure.mp3")`.
 
 ## Regenerate
 
 ```bash
-pnpm assets    # models + Pyxel art/audio/stems (uses conda env netinfantry-pyxel)
+pnpm assets    # models + Pyxel art/audio/stems, then scan: copy to public/assets/,
+               # regenerate the manifest + service-worker precache (conda best-effort)
 ```
 
 The generated files are committed, so `pnpm build`/deploy never needs the conda env.
+In `pnpm dev`, the Vite plugin re-scans `assets-src/` on every change — drop a file
+in and reload the page, no `pnpm assets` needed (`.pyxres` → WAV rendering still
+runs only via `pnpm assets`).
 
 ## Maps (`.gowmap`)
 

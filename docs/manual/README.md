@@ -99,5 +99,5 @@ verified by `src/manual-freshness.test.ts`.
 | Storage | `src/storage/*` (identity, events, db, repo, backup, sync, save, retention, storage) |
 | Networking | `src/net/*` (session, election, messages, transport, replication, bindings, config, network) |
 | Global world | `src/world/*` (crdt, sector, gossip, anchor) |
-| Assets | `src/assets/manifest.ts`, `tools/*`, `public/assets/*`, `design/tuning.json` |
+| Assets | `src/assets/manifest.ts` (+ generated `manifest.generated.ts`), `tools/*`, `assets-src/{audio,models,ui,pyxel}`, `public/assets/*`, `design/tuning.json` |
 | Editor | `src/editor/main.ts`, `model-editor.html` |

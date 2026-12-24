@@ -2,11 +2,35 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { AUDIO_ASSETS, AUDIO_BASE_URL, MODEL_ASSETS, MODEL_BASE_URL } from './manifest.ts';
+import {
+  ASSET_FILES,
+  AUDIO_ASSETS,
+  AUDIO_BASE_URL,
+  MODEL_ASSETS,
+  MODEL_BASE_URL,
+  RESOLVED_ASSETS,
+} from './manifest.ts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 
 describe('asset manifest (drop-in contract)', () => {
+  it('generated catalog covers the assets-src/ folder', () => {
+    for (const dir of ['audio', 'models', 'ui'] as const) {
+      expect(ASSET_FILES[dir].length, `assets-src/${dir} is empty — run \`pnpm assets\``).toBeGreaterThan(0);
+      for (const file of ASSET_FILES[dir]) {
+        const path = join(root, 'public', 'assets', dir, file);
+        expect(existsSync(path), `assets-src/${dir}/${file} not synced to ${path} — run \`pnpm assets\``).toBe(true);
+      }
+    }
+  });
+
+  it('resolves a BGM and SFX from the catalog', () => {
+    expect(RESOLVED_ASSETS.music.length).toBeGreaterThan(0);
+    expect(RESOLVED_ASSETS.pickup.length).toBeGreaterThan(0);
+    expect(ASSET_FILES.audio).toContain(RESOLVED_ASSETS.music);
+    expect(ASSET_FILES.audio).toContain(RESOLVED_ASSETS.pickup);
+  });
+
   it('references model files that exist', () => {
     for (const [kind, asset] of Object.entries(MODEL_ASSETS)) {
       const path = join(root, 'public', MODEL_BASE_URL.replace(/^\//, ''), asset.file);

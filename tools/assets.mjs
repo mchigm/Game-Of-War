@@ -1,8 +1,12 @@
 // Asset pipeline orchestrator — run via `pnpm assets`.
-// 1. Generates placeholder .gltf models (node).
-// 2. Renders Pyxel chiptune SFX/music to WAV (via the conda env, non-fatal if absent).
+// 1. Generates placeholder .gltf models into assets-src/models/ (node).
+// 2. Renders Pyxel chiptune SFX/music to WAV into assets-src/audio/ (via the
+//    conda env, non-fatal if absent).
+// 3. Scans assets-src/{audio,models,ui}: copies to public/assets/, regenerates
+//    the manifest and the service-worker precache.
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { scanAssets } from './scan-assets.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const toolsDir = fileURLToPath(new URL('.', import.meta.url));
@@ -38,4 +42,7 @@ if (!exported) {
 if (!exported) {
   console.warn('Pyxel audio export skipped: conda env "netinfantry-pyxel" not found. Existing WAVs (if any) are used as-is.');
 }
+
+// 3. Sync assets-src/ -> public/assets/ and regenerate the manifest + precache.
+await scanAssets();
 void toolsDir;

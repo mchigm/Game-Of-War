@@ -1,11 +1,13 @@
 # 03 — Assets & audio
 
-Everything the engine loads is declared in **`src/assets/manifest.ts`**
-(`MODEL_ASSETS`, `AUDIO_ASSETS`, `MODEL_BASE_URL`, `AUDIO_BASE_URL`). Author the
-source in `assets-src/` (or external tools), run `pnpm assets`, and the files land
-under `public/assets/`. `manifest.test.ts` fails if a referenced file is missing.
+Everything the engine loads is declared in **`src/assets/manifest.ts`**, which derives
+from the generated catalog `src/assets/manifest.generated.ts` — produced by scanning the
+single drop-in folder `assets-src/{audio,models,ui}` (tools/scan-assets.mjs). Drop a file
+in, run `pnpm assets` (or restart `pnpm dev` — the Vite plugin re-scans on change), and
+the file lands under `public/assets/` with the manifest + service-worker precache updated
+automatically. `manifest.test.ts` fails if a referenced file is missing.
 
-## Models (`public/assets/models/*.gltf` / `.glb`)
+## Models (`assets-src/models/*.gltf` / `.glb`)
 
 | Entity | Manifest key | File |
 |---|---|---|
@@ -19,16 +21,17 @@ under `public/assets/`. `manifest.test.ts` fails if a referenced file is missing
 - Model at natural size (unit cube ≈ 1 world unit); the engine scales via `SCALE` in `main.ts`.
 - Origin at the feet, Y-up, +Z forward. Any glTF animation is auto-played looped; add names
   to `MODEL_ASSETS[kind].animations` as you rig walk/idle cycles.
-- To swap in: overwrite `assets-src/models/<kind>.glb` → `pnpm assets` (or drop into
-  `public/assets/models/` and update the manifest `file`).
+- To swap in: overwrite `assets-src/models/<kind>.glb` → `pnpm assets`. The scanner
+  resolves each entity by filename prefix (`player.*`, `enemy.*`, `item.*`), so no
+  manifest edits are needed.
 
 ## Textures
 
 - **128–512-colour** painted textures: Krita/GIMP → PNG/WebP, referenced from the `.glb`.
 - **16-colour pixel art** (HUD icons, decals, sprites): draw in the Pyxel editor
-  (`pnpm pyxel:edit` or `./tools/pyxel-edit.sh`) → `pnpm assets` exports the image bank to `public/assets/ui/hud-atlas.png`.
+  (`pnpm pyxel:edit` or `./tools/pyxel-edit.sh`) → `pnpm assets` exports the image bank to `assets-src/ui/hud-atlas.png`.
 
-## Audio (`public/assets/audio/`)
+## Audio (`assets-src/audio/`)
 
 | Manifest key | File | Source |
 |---|---|---|
@@ -38,19 +41,26 @@ under `public/assets/`. `manifest.test.ts` fails if a referenced file is missing
 - `src/audio/audio.ts` (`AudioManager`) decodes WAV/OGG/MP3 via Web Audio; looped music,
   one-shot SFX, volume/mute, **unlocked on the first user gesture** (autoplay policy).
 - The shipped BGM is CC0 (public domain) so it can be redistributed freely; a Pyxel
-  chiptune alternative (`music.wav`) is also present. **MP3 is the safe format** — Safari's
-  `decodeAudioData` cannot decode Ogg Vorbis/Opus.
+  chiptune alternative (`legacy_music.wav` + stems) is also in `assets-src/audio/`.
+  **MP3 is the safe format** — Safari's `decodeAudioData` cannot decode Ogg Vorbis/Opus.
+- **BGM auto-pick**: the scanner resolves the BGM as the first existing file of
+  `music.mp3` → `music.ogg` → `music.wav` → `adventure.mp3` → `adventure.ogg` →
+  `adventure.wav`; SFX = `pickup.wav` → `pickup.mp3` → `pickup.ogg`. Drop your track
+  into `assets-src/audio/` as `music.mp3` and the BGM swaps — no code edits.
 - For your own music: compose in Pyxel → `pnpm assets` renders stems → DAW → export MP3 →
-  drop in and set `AUDIO_ASSETS.music.file`. To play an audio file in the Pyxel sandbox:
-  `pyxel.sounds[n].pcm("public/assets/audio/adventure.mp3")`.
+  drop in as `music.mp3`. To audition a track without touching shipped assets, press `O`
+  in-game (or drag-and-drop the file) — custom music plays locally, session-only.
+  To play an audio file in the Pyxel sandbox:
+  `pyxel.sounds[n].pcm("assets-src/audio/adventure.mp3")`.
 
 ## Tools
 
 | Script | What it does |
 |---|---|
-| `tools/make-models.mjs` | generates the placeholder `.gltf` (two-cube player, enemy, item) |
-| `tools/export-pyxel.py` | renders Pyxel chiptune → WAV (+ stems), writes `.pyxres`, exports the image bank → PNG |
-| `tools/assets.mjs` | orchestrator for `pnpm assets` (models + Pyxel; conda is best-effort) |
+| `tools/scan-assets.mjs` | scans `assets-src/{audio,models,ui}` → copies to `public/assets/`, regenerates `manifest.generated.ts` + `sw.js` precache (also run by the Vite dev plugin on every change) |
+| `tools/make-models.mjs` | generates the placeholder `.gltf` (two-cube player, enemy, item) into `assets-src/models/` |
+| `tools/export-pyxel.py` | renders Pyxel chiptune → WAV (+ `legacy_*` stems) into `assets-src/audio/`, writes `.pyxres`, exports the image bank → PNG |
+| `tools/assets.mjs` | orchestrator for `pnpm assets` (models + Pyxel; conda is best-effort; ends with a scan) |
 | `tools/pyxel-edit.sh` | opens the Pyxel editor on `assets-src/pyxel/netinfantry.pyxres` (locates the env's `pyxel` binary, falls back to `conda run`) |
 
 ## Pyxel design sandbox (`pyxel-prototype/`)
@@ -58,7 +68,7 @@ under `public/assets/`. `manifest.test.ts` fails if a referenced file is missing
 A 2D Python prototype for tuning game *feel* (not the shipped game).
 
 - Run: `conda run -n netinfantry-pyxel python pyxel-prototype/main.py` (window) or `--smoke` (headless).
-- **BGM**: the sandbox loops the CC0 track `public/assets/audio/adventure.mp3` at startup
+- **BGM**: the sandbox loops the CC0 track `assets-src/audio/adventure.mp3` at startup
   via `pyxel.sounds[7].pcm(...)`; `M` toggles it. (Pyxel's `pcm()` plays an external WAV/OGG/MP3
   at runtime — it is *not* embedded into the `.pyxres` on save.)
 - **Shared tuning link**: `design/tuning.json` is the single source of gameplay constants,
