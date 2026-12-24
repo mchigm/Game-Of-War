@@ -1,10 +1,18 @@
 import { mulberry32 } from '../core/rng.ts';
 import type { EntityKind, EntitySnapshot } from './types.ts';
 import type { InputState } from './protocol.ts';
+import {
+  flatMap,
+  cellToWorld,
+  isSolidAtWorld,
+  mapHalfExtents,
+  moveCostAtWorld,
+  resolveMove,
+  type MapDef,
+} from './map.ts';
 import tuning from '../../design/tuning.json';
 
 const TICK_SECONDS = 1 / 30;
-const BOUNDS = 24;
 // Gameplay tuning shared with the Pyxel sandbox (design/tuning.json) —
 // tune in Pyxel, press S to save, and the engine picks up the same values.
 const PLAYER_SPEED = tuning.playerSpeed;
@@ -37,6 +45,8 @@ export interface WorldConfig {
   playerCount?: number;
   enemyCount?: number;
   itemCount?: number;
+  /** Map to simulate on. Defaults to a flat 48×48 arena (preserves legacy behaviour). */
+  map?: MapDef;
 }
 
 /**
@@ -46,6 +56,7 @@ export interface WorldConfig {
  */
 export class World {
   readonly seed: number;
+  readonly map: MapDef;
   private readonly rand: () => number;
   private readonly entities = new Map<number, Entity>();
   private readonly enemyAi = new Map<number, EnemyAi>();
@@ -55,6 +66,7 @@ export class World {
 
   constructor(config: WorldConfig) {
     this.seed = config.seed;
+    this.map = config.map ?? flatMap();
     this.rand = mulberry32(config.seed);
 
     const playerCount = config.playerCount ?? 1;
@@ -64,13 +76,13 @@ export class World {
 
     const enemyCount = config.enemyCount ?? DEFAULT_ENEMY_COUNT;
     for (let i = 0; i < enemyCount; i++) {
-      const [x, z] = this.randomSpawn();
+      const [x, z] = this.spawnPoint('enemy', i);
       this.spawn('enemy', x, z);
     }
 
     const itemCount = config.itemCount ?? DEFAULT_ITEM_COUNT;
     for (let i = 0; i < itemCount; i++) {
-      const [x, z] = this.randomSpawn();
+      const [x, z] = this.spawnPoint('item', i);
       this.spawn('item', x, z);
     }
   }
@@ -127,24 +139,31 @@ export class World {
     // forward = +Z and screen-right = -X at yaw 0 (matches the renderer's view).
     const vx = (input.moveZ * sin - input.moveX * cos) * speed;
     const vz = (input.moveZ * cos + input.moveX * sin) * speed;
-    player.x = clamp(player.x + vx * dt, -BOUNDS, BOUNDS);
-    player.z = clamp(player.z + vz * dt, -BOUNDS, BOUNDS);
+    // Terrain move cost (water = slow), then axis-separated collision vs walls/bounds.
+    const cost = moveCostAtWorld(this.map, player.x, player.z);
+    const [nx, nz] = resolveMove(this.map, player.x, player.z, (vx * dt) / cost, (vz * dt) / cost);
+    player.x = nx;
+    player.z = nz;
   }
 
   private wander(ai: EnemyAi, dt: number): void {
     const entity = this.enemyAiEntity(ai);
     if (!entity) return;
+    const [hx, hz] = mapHalfExtents(this.map);
     ai.timer -= dt;
-    if (ai.timer <= 0 || Math.abs(entity.x) > BOUNDS || Math.abs(entity.z) > BOUNDS) {
+    const nextX = entity.x + ai.dirX * ENEMY_SPEED * dt;
+    const nextZ = entity.z + ai.dirZ * ENEMY_SPEED * dt;
+    const blocked = isSolidAtWorld(this.map, nextX, nextZ);
+    if (ai.timer <= 0 || Math.abs(entity.x) > hx || Math.abs(entity.z) > hz || blocked) {
       const angle = this.rand() * Math.PI * 2;
       ai.dirX = Math.cos(angle);
       ai.dirZ = Math.sin(angle);
       ai.timer = 1 + this.rand() * 3;
-      entity.x = clamp(entity.x, -BOUNDS, BOUNDS);
-      entity.z = clamp(entity.z, -BOUNDS, BOUNDS);
+      entity.x = clamp(entity.x, -hx, hx);
+      entity.z = clamp(entity.z, -hz, hz);
     }
-    entity.x += ai.dirX * ENEMY_SPEED * dt;
-    entity.z += ai.dirZ * ENEMY_SPEED * dt;
+    entity.x = clamp(entity.x + ai.dirX * ENEMY_SPEED * dt, -hx, hx);
+    entity.z = clamp(entity.z + ai.dirZ * ENEMY_SPEED * dt, -hz, hz);
   }
 
   private resolvePickups(): void {
@@ -166,9 +185,11 @@ export class World {
   }
 
   private spawnPlayer(id: number, total: number): void {
-    // Spread players along the X axis so they don't overlap at spawn.
-    const x = (id - (total - 1) / 2) * 3;
-    const entity: Entity = { id, kind: 'player', x, y: 0, z: 0, yaw: 0, hp: 100, alive: true };
+    // Authored spawn if provided, else spread players along X so they don't overlap.
+    const spawn = this.map.spawns?.players?.[id];
+    const x = spawn ? spawn[0] : (id - (total - 1) / 2) * 3;
+    const z = spawn ? spawn[1] : 0;
+    const entity: Entity = { id, kind: 'player', x, y: 0, z, yaw: 0, hp: 100, alive: true };
     this.entities.set(id, entity);
     this.scores.set(id, 0);
   }
@@ -190,8 +211,22 @@ export class World {
     return undefined;
   }
 
+  /** Authored spawn point for a kind/occurrence, else a random walkable cell. */
+  private spawnPoint(kind: 'enemy' | 'item', index: number): [number, number] {
+    const list = kind === 'enemy' ? this.map.spawns?.enemies : this.map.spawns?.items;
+    if (list && list.length > 0) return list[index % list.length]!;
+    return this.randomSpawn();
+  }
+
   private randomSpawn(): [number, number] {
-    return [(this.rand() * 2 - 1) * BOUNDS, (this.rand() * 2 - 1) * BOUNDS];
+    // Sample random cells until walkable (bounded), then place at the cell center.
+    for (let i = 0; i < 64; i++) {
+      const cx = Math.floor(this.rand() * this.map.width);
+      const cy = Math.floor(this.rand() * this.map.height);
+      const [x, z] = cellToWorld(this.map, cx, cy);
+      if (!isSolidAtWorld(this.map, x, z)) return [x, z];
+    }
+    return [0, 0];
   }
 }
 
