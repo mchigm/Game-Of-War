@@ -1,6 +1,7 @@
 import type { EntitySnapshot } from './types.ts';
 import type { MapJson } from './gowmap.ts';
 import type { WorldState } from './world.ts';
+import type { AfterSpecial, HeldSummary, Slot } from './items.ts';
 
 /** Input from a player, expressed in view space (moveX strafe, moveZ forward). */
 export interface InputState {
@@ -8,6 +9,17 @@ export interface InputState {
   moveZ: number;
   yaw: number;
   sprint: boolean;
+  /**
+   * Item controls are held levels (never edge events): the sim detects
+   * press/hold/release itself, so repeats or dropped ticks are harmless and
+   * charging / hold-to-use work for future behaviours.
+   */
+  draw?: boolean; // Q — toggle draw / holster
+  cycle?: boolean; // Tab — cycle primary ↔ secondary
+  use?: boolean; // LMB — use the drawn item (held)
+  special?: boolean; // Space — auto-draw + use the special when eligible
+  /** Local preference: what to do after the special finishes (default holster). */
+  afterSpecial?: AfterSpecial;
 }
 
 export interface InitMessage {
@@ -18,6 +30,9 @@ export interface InitMessage {
   map?: MapJson;
   enemyCount?: number;
   itemCount?: number;
+  /** Starting inventory per slot (item def ids); absent → DEFAULT_LOADOUT. */
+  loadout?: Partial<Record<Slot, string>>;
+  afterSpecial?: AfterSpecial;
 }
 
 export interface InputMessage {
@@ -69,6 +84,8 @@ export interface SnapshotMessage {
   /** Per-player score, indexed by player id. */
   scores: number[];
   entities: EntitySnapshot[];
+  /** Held-item summary per player (renderer hand model + HUD). */
+  held: HeldSummary[];
 }
 
 export type WorkerOut = ReadyMessage | SnapshotMessage | StateMessage;

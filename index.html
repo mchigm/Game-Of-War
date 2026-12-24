@@ -14,6 +14,13 @@
       #stage { display: block; width: 100vw; height: 100vh; }
       #hud { position: fixed; left: 12px; top: 12px; color: #dfe6ee; font: 13px/1.5 system-ui, sans-serif; user-select: none; }
       #storage { position: fixed; left: 12px; top: 36px; color: #9fb0c0; font: 12px/1.5 system-ui, sans-serif; user-select: none; }
+      #hotbar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 6px 10px; background: rgba(20, 24, 30, 0.85); border: 1px solid #4a5568; border-radius: 6px; color: #dfe6ee; font: 12px system-ui, sans-serif; user-select: none; }
+      #hotbar:empty { display: none; }
+      #hotbar .slot { padding: 3px 8px; border: 1px solid #4a5568; border-radius: 4px; background: #232a33; }
+      #hotbar .slot.selected { border-color: #7fd4a8; }
+      #hotbar .slot.drawn { background: #3b82f6; border-color: #3b82f6; color: #ffffff; }
+      #hotbar .status { color: #7fd4a8; font: 11px ui-monospace, monospace; }
+      #hotbar .prompt { color: #f6e05e; font-weight: 600; }
       #controls { position: fixed; right: 12px; top: 12px; display: flex; gap: 8px; z-index: 15; }
       #controls button { font: 12px system-ui, sans-serif; padding: 4px 10px; border: 1px solid #4a5568; border-radius: 4px; background: #2d3748; color: #dfe6ee; cursor: pointer; }
       #diag { position: fixed; right: 12px; bottom: 12px; max-width: 90vw; color: #7fd4a8; font: 11px/1.5 ui-monospace, monospace; background: rgba(20, 24, 30, 0.85); padding: 6px 8px; border-radius: 4px; user-select: none; white-space: pre-wrap; }
@@ -62,12 +69,14 @@
         #storage { font-size: 13px; left: max(8px, env(safe-area-inset-left)); top: 44px; }
         #controls { right: max(8px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); flex-wrap: wrap; justify-content: flex-end; max-width: 60vw; }
         #controls button { font-size: 15px; padding: 10px 16px; }
+        #hotbar { font-size: 14px; bottom: max(12px, env(safe-area-inset-bottom)); flex-wrap: wrap; max-width: 92vw; justify-content: center; }
       }
     </style>
   </head>
   <body>
     <div id="hud">NetInfantry — loading…</div>
     <div id="storage"></div>
+    <div id="hotbar"></div>
     <div id="diag" style="display: none"></div>
     <div id="controls">
       <button id="export" type="button">Export save</button>

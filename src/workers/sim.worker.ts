@@ -23,6 +23,8 @@ ctx.addEventListener('message', (event) => {
       map,
       enemyCount: msg.enemyCount,
       itemCount: msg.itemCount,
+      loadout: msg.loadout,
+      afterSpecial: msg.afterSpecial,
     });
     inputs.clear();
     ctx.postMessage({ type: 'ready' });
@@ -57,5 +59,6 @@ function step(): void {
     score: world.scoreValue,
     scores: world.getScores(),
     entities: world.snapshot(),
+    held: world.heldSnapshot(),
   });
 }

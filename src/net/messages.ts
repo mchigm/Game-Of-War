@@ -1,5 +1,6 @@
 import type { InputState } from '../sim/protocol.ts';
 import type { EntitySnapshot } from '../sim/types.ts';
+import type { HeldSummary } from '../sim/items.ts';
 import type { WorldState } from '../sim/world.ts';
 
 /** Client → host: a player's input for the authoritative world. */
@@ -16,6 +17,8 @@ export interface NetSnapshot {
   score: number;
   scores: number[];
   entities: EntitySnapshot[];
+  /** Held-item summary per player (renderer hand model + HUD). */
+  held?: HeldSummary[];
 }
 
 /** Host → one peer: the peer's assigned player slot (-1 = spectator). */

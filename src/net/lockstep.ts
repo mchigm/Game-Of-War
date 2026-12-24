@@ -114,5 +114,23 @@ export function stateChecksum(world: World): string {
     push32(bytes, id);
     push32(bytes, score);
   }
+  // Inventory + held-item state machine (slot contents, uses, phase, timers).
+  for (const inv of s.inventories ?? []) {
+    push32(bytes, inv.playerId);
+    for (const slot of ['primary', 'secondary', 'special'] as const) {
+      const inst = inv.slots[slot];
+      if (!inst) {
+        push32(bytes, 0);
+      } else {
+        for (let i = 0; i < inst.defId.length; i++) bytes.push(inst.defId.charCodeAt(i));
+        push32(bytes, inst.uses);
+      }
+    }
+    push32(bytes, inv.selected === 'primary' ? 0 : 1);
+    push32(bytes, inv.drawn === 'none' ? 0 : inv.drawn === 'primary' ? 1 : inv.drawn === 'secondary' ? 2 : 3);
+    const phaseIndex = ['holstered', 'drawing', 'ready', 'using', 'recovering', 'holstering'].indexOf(inv.phase);
+    push32(bytes, phaseIndex);
+    push32(bytes, inv.phaseTicks);
+  }
   return fnv1a(bytes).toString(16).padStart(8, '0');
 }

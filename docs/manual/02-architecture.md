@@ -47,6 +47,25 @@ worker (sim.worker.ts)
   - enemies: random-walk AI (re-aims on a timer, at bounds, or when blocked).
   - pickups: any player within `PICKUP_RADIUS` scores; the item respawns on a walkable cell.
   - bounds from the map half-extents; per-player scores via `scores` map.
+  - **inventory + held items** (`src/sim/items.ts`, `World.tickInventory`): three slots
+    per player — primary, secondary, special — one item instance per slot (no stacking,
+    no counts). `ItemDef` is the single source of truth linking physics (`mass`, `bulk`,
+    `collider`), behaviour (`hold`/`bandage`, per-instance `uses`, `heal`) and model
+    (`model` + hand `anchor`). The held-item state machine is
+    `holstered → drawing → ready → using → recovering → holstering`, all timings in sim
+    ticks. Controls are **held levels** in `InputState` (`draw` Q, `cycle` Tab, `use`
+    LMB, `special` Space) — the sim detects press/hold/release itself against the
+    previous tick, so repeats/duplicates are harmless and hold-to-use/charging work.
+    Q toggles draw; Tab cycles primary↔secondary (a swap while drawn goes through
+    holster → draw, empty slots are skipped, the special is never selectable); LMB
+    holds to use (releasing mid-use cancels); Space auto-draws + uses the special when
+    its event condition holds (`specialEligible`, e.g. bandage `hpBelow 40`). After the
+    special, the player stays holstered by default or re-draws the previous item when
+    `afterSpecial = 'restore'`. `canHold` models the three pickup rejections
+    (`too-big` → `too-heavy` → `full`) — ground pickups are a future issue, so walking
+    over the existing score pickups never adds to the inventory. Inventory + held state
+    is serialized in `WorldState` (host migration resumes mid-draw/mid-use) and feeds
+    the lockstep checksum; the snapshot carries only `HeldSummary` per player.
 - Determinism: seeded `mulberry32` (`src/core/rng.ts`); same seed → identical snapshot.
 - `src/sim/gen.ts`: deterministic map generator (`generateMap`) — integer-hash value noise
   (no `Math.sin/cos`) so a future Python port matches; emits a `MapDef`.
@@ -63,8 +82,9 @@ worker (sim.worker.ts)
   (`pnpm map:demo` regenerates + packs it; `?map=demo` plays it). Coverage is
   enforced by `src/sim/demo.test.ts` — new map features must be added to both the
   generator (`tools/make-demo-map.mjs`) and the test.
-- Protocol (`protocol.ts`): `InitMessage { seed, playerCount?, map? }`, `InputMessage { playerId, input }`,
-  `SnapshotMessage { tick, score, scores, entities }`.
+- Protocol (`protocol.ts`): `InitMessage { seed, playerCount?, map?, loadout?, afterSpecial? }`,
+  `InputMessage { playerId, input }`,
+  `SnapshotMessage { tick, score, scores, entities, held }` (`held: HeldSummary[]`).
 - Gameplay constants come from `design/tuning.json` (shared with Pyxel — see 03).
 
 ## Rendering (`src/render`)
@@ -94,6 +114,9 @@ worker (sim.worker.ts)
   - loads each `MODEL_ASSETS[kind].file` once via `SceneLoader.ImportMeshAsync`, plays
     animation groups looped; per-entity nodes are cloned from the loaded root, positioned/
     rotated/scaled each frame, and **disposed when they leave the frame** (picked items).
+  A player's drawn item is attached at the `ItemDef` hand anchor as a held child of the
+  player node (`RenderEntity.held`), driven by the snapshot's `HeldSummary`; while no
+  dedicated held-item model exists it reuses the `item` model.
   - a code-side "bob" on entity id 0 stands in for real animation (replaced by authored
     glTF animation in M2).
 - `Minimap` (`src/render/minimap.ts`) + `src/render/palette.ts`: 2D overlay drawn from a
@@ -135,6 +158,19 @@ worker (sim.worker.ts)
   configured speed multiplier (default 0.4×) while S stays held.
 - Keys: WASD move (A strafes left, D strafes right — corrected base; the Settings
   invert toggles flip either axis), Shift sprint, `V` camera, `I` menu, `Esc` close menu, `F1` diagnostics, `M` mute.
+- **Inventory controls**: `Q` draw/holster the selected item (toggle), `Tab` cycle
+  primary ↔ secondary, `LMB` use the drawn item (held; fixed binding — every PC has a
+  left mouse button, no pointer lock needed because look stays on the arrows), `Space`
+  auto-draw + use the event-conditional special (only when its condition holds — the
+  hotbar shows the prompt). `z x c f` are deliberately left unbound for future
+  distinct features. Item controls are sampled as held levels with a one-tick latch
+  (a sub-tick tap still reaches the sim) and are **suspended while the IM is open**,
+  so `Tab` and clicks operate the menu; movement keeps flowing.
+  **Hotbar**: bottom-centre three-slot strip (Primary / Secondary / Special, selected
+  outline, drawn highlight, phase + ticks, Space prompt when the special is eligible).
+  The local `ItemSettings` (`Settings → Items → After special`) picks `holster`
+  (default) or `restore`; the Actions-menu override is a future issue. Playback
+  defaults come from `DEFAULT_LOADOUT` (rifle / pistol / bandage).
 
 - **Physics toolkit** (`src/core/physics.ts`): pure SI-unit conversion + computation
   module (no DOM/timers): **time** (ms/s/tick conversions at a given Hz), **length**
@@ -196,9 +232,10 @@ worker (sim.worker.ts)
   **←/→ arrows switch tabs** while the menu is open, and opening always lands
   on the configured **default tab** (Settings → Menu; default `home`).
 - **Settings is grouped into categories** — Multiplayer, Controls, Keybinds,
-  Menu, Audio, View, plus reserved Graphics/Sound/Network/Accessibility/About
-  and **Reset** (restores view, movement, keybinds and menu settings to
-  defaults and re-renders the pane). A **category nav sits on the right**:
+  Menu, **Items**, Audio, View, plus reserved Graphics/Sound/Network/Accessibility/About
+  and **Reset** (restores view, movement, keybinds, menu, item, debug and control
+  settings to defaults and re-renders the pane). Items → After special chooses
+  `holster` (default) or `restore`, stored locally as `ItemSettings`. A **category nav sits on the right**:
   scrolling the sections highlights the current category, and clicking a nav
   item smooth-jumps to that section. Keybinds rebind all gameplay keys (click
   a binding → press the new key, Esc cancels; persisted and read live by

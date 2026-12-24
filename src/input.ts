@@ -19,6 +19,18 @@ export interface ViewState {
   leanUp: number;
 }
 
+/** Held levels for the inventory/item controls (the sim detects edges). */
+export interface ItemState {
+  /** Q — toggle draw / holster. */
+  draw: boolean;
+  /** Tab — cycle primary ↔ secondary. */
+  cycle: boolean;
+  /** Space — auto-draw + use the special when eligible. */
+  special: boolean;
+  /** LMB (canvas only, fixed binding) — use the drawn item. */
+  use: boolean;
+}
+
 /**
  * Keyboard-only input (no mouse/pointer-lock). Movement is WASD; the arrow
  * keys drive the view (up = look up, down = look down, left = look left,
@@ -29,6 +41,12 @@ export interface ViewState {
  * Double-tap gestures (window from Settings → Controls): double-tap forward
  * auto-sprints while held; double-tap back tip-walks backwards while held.
  *
+ * Item controls: Q toggles draw/holster, Tab cycles primary ↔ secondary,
+ * Space triggers the event-conditional special, and the left mouse button is
+ * a fixed "use" binding on the canvas (no pointer lock — look stays on the
+ * arrow keys). All four are sampled as held levels; the sim detects
+ * press/hold/release. Item controls are suspended while the IM is open.
+ *
  * All keys are looked up live through `getKeymap()` (rebindable in Settings →
  * Keybinds); rebinding takes effect immediately.
  */
@@ -36,9 +54,14 @@ export function bindInput(opts: {
   onToggle(): void;
   getKeymap(): Keybindings;
   getControlPrefs(): { doubleTapWindowMs: number };
+  /** True while the integrated menu is open — suspends item controls. */
+  isMenuOpen?: () => boolean;
+  /** Element that accepts LMB "use" presses (the game canvas). */
+  useTarget?: HTMLElement;
 }): {
   move(): MoveState;
   view(): ViewState;
+  items(): ItemState;
   dispose(): void;
 } {
   const keys = new Map<string, number>();
@@ -46,16 +69,36 @@ export function bindInput(opts: {
   let autoSprint = false;
   let tiptoeArmed = false;
 
+  // Latches guarantee a tap shorter than one sim tick still reaches the sim at
+  // least once (the sim turns the level into a rising edge). Cleared on read.
+  let latchDraw = false;
+  let latchCycle = false;
+  let latchSpecial = false;
+  let latchUse = false;
+  let pointerUse = false;
+
+  const menuOpen = (): boolean => opts.isMenuOpen?.() ?? false;
+
   const down = (e: KeyboardEvent): void => {
     // Ignore keystrokes aimed at text fields (calculator input, etc.) so typing
     // never moves the player.
     const target = e.target as HTMLElement | null;
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) return;
     if (e.code === opts.getKeymap().camera && !e.repeat) opts.onToggle();
+    const km = opts.getKeymap();
+    const inMenu = menuOpen();
+    if (!inMenu && (e.code === km.itemDraw || e.code === km.itemCycle || e.code === km.itemSpecial)) {
+      // Tab/Space would otherwise move focus/scroll the page during gameplay.
+      e.preventDefault();
+    }
     if (!e.repeat) {
       keys.set(e.code, 1);
+      if (!inMenu) {
+        if (e.code === km.itemDraw) latchDraw = true;
+        if (e.code === km.itemCycle) latchCycle = true;
+        if (e.code === km.itemSpecial) latchSpecial = true;
+      }
       // Double-tap detection on the forward/back keys.
-      const km = opts.getKeymap();
       if (e.code === km.forward || e.code === km.back) {
         const now = performance.now();
         if (lastTap && lastTap.code === e.code && now - lastTap.at <= opts.getControlPrefs().doubleTapWindowMs) {
@@ -76,13 +119,48 @@ export function bindInput(opts: {
     lastTap = null;
     autoSprint = false;
     tiptoeArmed = false;
+    latchDraw = latchCycle = latchSpecial = latchUse = false;
+    pointerUse = false;
+  };
+  const onPointerDown = (e: PointerEvent): void => {
+    if (e.button !== 0 || menuOpen()) return;
+    pointerUse = true;
+    latchUse = true;
+  };
+  const onPointerUp = (e: PointerEvent): void => {
+    if (e.button === 0) pointerUse = false;
+  };
+  const onPointerCancel = (): void => {
+    pointerUse = false;
   };
   window.addEventListener('keydown', down);
   window.addEventListener('keyup', up);
   window.addEventListener('blur', onBlur);
+  if (opts.useTarget) {
+    opts.useTarget.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
+  }
 
   function held(code: string): boolean {
     return keys.has(code);
+  }
+
+  function items(): ItemState {
+    if (menuOpen()) {
+      latchDraw = latchCycle = latchSpecial = latchUse = false;
+      pointerUse = false;
+      return { draw: false, cycle: false, special: false, use: false };
+    }
+    const km = opts.getKeymap();
+    const state: ItemState = {
+      draw: held(km.itemDraw) || latchDraw,
+      cycle: held(km.itemCycle) || latchCycle,
+      special: held(km.itemSpecial) || latchSpecial,
+      use: pointerUse || latchUse,
+    };
+    latchDraw = latchCycle = latchSpecial = latchUse = false;
+    return state;
   }
 
   function move(): MoveState {
@@ -133,10 +211,16 @@ export function bindInput(opts: {
   return {
     move,
     view,
+    items,
     dispose() {
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', onBlur);
+      if (opts.useTarget) {
+        opts.useTarget.removeEventListener('pointerdown', onPointerDown);
+        window.removeEventListener('pointerup', onPointerUp);
+        window.removeEventListener('pointercancel', onPointerCancel);
+      }
     },
   };
 }

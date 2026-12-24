@@ -9,6 +9,8 @@ export interface RenderEntity {
   color: [number, number, number];
   /** Optional model asset id (e.g. 'player' | 'enemy' | 'item'). */
   model?: string;
+  /** Drawn item attached at a hand anchor (player-local Y-up, +Z forward). */
+  held?: { model: string; anchor: [number, number, number] } | null;
 }
 
 export interface RenderFrame {
