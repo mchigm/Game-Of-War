@@ -1,4 +1,4 @@
-import { mulberry32 } from '../core/rng.ts';
+import { mulberry32, type StatefulRng } from '../core/rng.ts';
 import type { EntityKind, EntitySnapshot } from './types.ts';
 import type { InputState } from './protocol.ts';
 import {
@@ -49,6 +49,19 @@ export interface WorldConfig {
   map?: MapDef;
 }
 
+/** Full serializable world state — enough to resume a match on another peer. */
+export interface WorldState {
+  seed: number;
+  tick: number;
+  nextId: number;
+  mapId: string;
+  entities: Array<{ id: number; kind: EntityKind; x: number; y: number; z: number; yaw: number; hp: number; alive: boolean }>;
+  scores: Array<[number, number]>;
+  enemies: Array<{ id: number; dirX: number; dirZ: number; timer: number }>;
+  /** mulberry32 internal state. */
+  rand: number;
+}
+
 /**
  * Pure, deterministic simulation. No DOM, no timers: advance exactly one fixed
  * tick per `step()` call so it runs identically on the main thread, in a
@@ -57,7 +70,7 @@ export interface WorldConfig {
 export class World {
   readonly seed: number;
   readonly map: MapDef;
-  private readonly rand: () => number;
+  private readonly rand: StatefulRng;
   private readonly entities = new Map<number, Entity>();
   private readonly enemyAi = new Map<number, EnemyAi>();
   private readonly scores = new Map<number, number>();
@@ -129,6 +142,35 @@ export class World {
       out.push({ id: e.id, kind: e.kind, x: e.x, y: e.y, z: e.z, yaw: e.yaw, hp: e.hp, alive: e.alive });
     }
     return out;
+  }
+
+  /** Serialize the full world state (entities, scores, AI, RNG, tick) for handoff. */
+  serializeState(): WorldState {
+    return {
+      seed: this.seed,
+      tick: this.tick,
+      nextId: this.nextId,
+      mapId: this.map.id,
+      entities: [...this.entities.values()].map((e) => ({
+        id: e.id, kind: e.kind, x: e.x, y: e.y, z: e.z, yaw: e.yaw, hp: e.hp, alive: e.alive,
+      })),
+      scores: [...this.scores.entries()],
+      enemies: [...this.enemyAi.entries()].map(([id, ai]) => ({ id, dirX: ai.dirX, dirZ: ai.dirZ, timer: ai.timer })),
+      rand: this.rand.state(),
+    };
+  }
+
+  /** Rebuild a World from a serialized state (same map). */
+  static deserialize(state: WorldState, map: MapDef): World {
+    if (map.id !== state.mapId) throw new Error(`deserialize: map "${map.id}" != state "${state.mapId}"`);
+    const w = new World({ seed: state.seed, playerCount: 0, enemyCount: 0, itemCount: 0, map });
+    w.tick = state.tick;
+    w.nextId = state.nextId;
+    for (const e of state.entities) w.entities.set(e.id, { ...e });
+    for (const [id, score] of state.scores) w.scores.set(id, score);
+    for (const en of state.enemies) w.enemyAi.set(en.id, { dirX: en.dirX, dirZ: en.dirZ, timer: en.timer });
+    w.rand.setState(state.rand);
+    return w;
   }
 
   private movePlayer(player: Entity, input: InputState, dt: number): void {

@@ -139,6 +139,10 @@ worker (sim.worker.ts)
 - **Config** (`config.ts`): `NET_CONFIG` — free `stun:stun.cloudflare.com`; `turnServers`
   empty unless a free-quota TURN deployment exists. `network.ts` reads Network/Battery APIs
   (no telemetry) → `createReplicationGuard`.
+- **Resilient host** (`replicated-host.ts`, step 1): `ReplicatedHost` tracks per-peer
+  `lastHeard`, elects the smallest responsive peer id, and promotes on leader silence;
+  `World.serializeState`/`deserialize` hand the new host the full state (entities, scores,
+  AI, RNG, tick) so migration no longer resets the match.
 - **Host/client wiring** (in `main.ts`): slot assignment (`nextSlot`), spectator `-1`,
   announce on peer join + every 10 s, `recordGlobalPickup` (signed `inc` CRDT op), host
   migration (MVP: re-init a fresh world + reassign slots). A host that loses the election
@@ -146,7 +150,7 @@ worker (sim.worker.ts)
   steering the new host's own player. The `I` overlay shows `mode`, `self`, `peers`, and
   the latest `tick` for debugging.
 - **Known limits**: live two-browser WebRTC is only validatable on a network with reachable
-  Nostr relays; host migration does not hand off authoritative state.
+  Nostr relays; host migration resumes from the last `WorldState` (no full lockstep mesh yet).
 
 ## Global world (`src/world`)
 

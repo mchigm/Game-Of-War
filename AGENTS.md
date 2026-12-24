@@ -48,7 +48,12 @@ No linter/formatter, CI, or backend config exists. Do not add tooling that impli
 
 - Trystero (`joinRoom({ appId, password: code }, roomId)`) over public Nostr relays; `src/net/session.ts` wraps it. Wire actions: `input` (client→host), `snapshot` (host→all), `assign` (host→peer). Host election = lexicographically smallest peer id (`src/net/election.ts`).
 - Host runs the 10-player authoritative world in the existing sim worker; clients send inputs and render host snapshots. Spectator = `assign` with `playerId = -1`.
-- **Host migration is MVP-only**: on host change the new host re-inits a fresh world and reassigns slots (no authoritative-state handoff yet). The live two-browser test (Debug P2) is still pending.
+- **Host migration (step 1)**: `ReplicatedHost` (`src/net/replicated-host.ts`) tracks per-peer
+  heartbeats (`lastHeard`), elects the smallest responsive peer id, and promotes on leader
+  silence; the new host resumes from the last `WorldState` (`World.serializeState`/
+  `deserializeState` — entities, scores, AI, RNG, tick), so migration no longer resets the
+  world. Full lockstep mesh (step 2) is still pending. The live two-browser test (Debug P2)
+  is still pending.
 
 ## P3 replication (implemented — transport-agnostic)
 
