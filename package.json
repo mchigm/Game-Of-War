@@ -13,10 +13,16 @@
     "test:watch": "vitest",
     "assets": "node tools/assets.mjs",
     "pyxel:edit": "conda run -n netinfantry-pyxel pyxel edit assets-src/pyxel/netinfantry.pyxres",
-    "deploy": "wrangler pages deploy dist"
+    "deploy": "wrangler pages deploy dist",
+    "check:manual": "node tools/check-manual.mjs",
+    "prepare": "simple-git-hooks"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "node tools/check-manual.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "simple-git-hooks": "^2.14.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"

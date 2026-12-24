@@ -39,6 +39,7 @@ Human-facing deep reference for the **current state** of the project
 | One test file | `pnpm vitest run src/sim/world.test.ts` |
 | Watch mode | `pnpm test:watch` |
 | Typecheck + production build | `pnpm build` |
+| Check the manual is up to date | `pnpm check:manual` |
 
 **Assets / design**
 
@@ -61,6 +62,14 @@ Human-facing deep reference for the **current state** of the project
 
 In-game keys: **WASD/arrows** move · **Shift** sprint · **V** camera toggle ·
 **I** diagnostics · **M** mute · **mouse** look (click to lock) · **Q** quit.
+
+## Keeping the manual fresh
+
+A **pre-commit hook** (`simple-git-hooks` → `node tools/check-manual.mjs`) warns when a
+commit changes code/config/asset files but **not** the docs (`docs/manual/`, `README.md`,
+`AGENTS.md`, `AUTHORING.md`). Set `MANUAL_STRICT=1` to make it block instead of warn.
+Run `pnpm check:manual` anytime (it checks the staged files); the wiring itself is
+verified by `src/manual-freshness.test.ts`.
 
 ## Glossary
 

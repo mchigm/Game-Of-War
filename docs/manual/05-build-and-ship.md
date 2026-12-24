@@ -44,3 +44,4 @@ Object snapshot seed lives in `infra/seed-worker.ts` (deploy it separately, then
 | host migration resets the world | MVP limitation (no authoritative-state handoff) | known; see `AGENTS.md` |
 | stale assets after deploy | old service worker cache | bump `CACHE` in `sw.js` |
 | `[Frame 0] Destroyed texture …` warnings at startup | Babylon 9.40 WebGPU macOS quirk | cosmetic, self-suppressing; WebGL2 fallback is clean |
+| commit warns "Code changed without a developer-manual update" | pre-commit hook | update `docs/manual/` (or README/AGENTS/AUTHORING); set `MANUAL_STRICT=1` to block |
