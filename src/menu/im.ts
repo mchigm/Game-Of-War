@@ -95,6 +95,11 @@ export function isImOpen(): boolean {
   return open;
 }
 
+/** Re-render the pane (tabs + content + functions) — used after settings resets. */
+export function refreshIm(): void {
+  refresh();
+}
+
 export function openIm(): void {
   if (open) return;
   open = true;
