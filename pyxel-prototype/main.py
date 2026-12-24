@@ -1,242 +1,288 @@
-"""NetInfantry design sandbox — Pyxel prototype with LIVE TUNING.
+"""NetInfantry map editor — Pyxel 2D editor for `.gowmap` maps.
 
-A fast-iteration sandbox for GAME DESIGN: movement feel, palette, spawn
-density, and the pickup loop. Tune speeds/radius live with keys (values shown
-on screen), then press S to SAVE them back to design/tuning.json — the same
-file the TypeScript engine (`src/sim/world.ts`) reads, so your Pyxel tuning
-drives the real game. This Python prototype is NOT the shipped game.
+Edits a map's tile grid (one Z-slice at a time, top-down) in a 256×256 window,
+pans over the map, paints tiles, and saves edited cells back to the map source
+(`design/maps/<id>/map.json`). Run `pnpm map:pack <id>` afterwards to rebuild the
+`.gowmap` the engine loads. A `--play` mode exercises the same collision the game
+uses (walls/cover solid, water slow); `--smoke` is a headless self-test.
 
 Run:
     conda activate netinfantry-pyxel
-    python main.py            # opens the game window (Q or ESC to quit)
-    python main.py --smoke    # headless self-test (prints a line, no window)
+    python main.py [--play] [--smoke] [<map-id>]   # map-id defaults to "sample"
 
-Controls:
-    WASD move  SHIFT sprint  Q quit
-    [ ]  player speed        , .  pickup radius
-    R T  enemy speed         U    reset tuning to defaults
-    P    save tuning to design/tuning.json (feeds the TS engine)
-    M    toggle background music (the CC0 game track)
-
-Design language mirrors the TS game: green = player, red = enemies,
-yellow = items; score = items collected.
+Controls (editor):
+    arrows / pan        [ ] change slice       0-3 select tile
+    left-click paint    right-click erase (floor)   P save   Q/Esc quit
+Controls (--play):
+    WASD move (same collision)   Q/Esc quit
 """
 import json
-import math
 import os
-import random
 import sys
+import tempfile
 
 import pyxel
 
 W, H = 256, 256
-BOUNDS = 112  # half-extent of the arena in px
-SCALE = 10.0  # px per world-unit (1 m = 10 px)
+CELL = 8  # px per cell → a 32×32-cell viewport
+VIEW = W // CELL
 
-# Shared tuning with the TypeScript engine (design/tuning.json).
-TUNING_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "design", "tuning.json")
-AUDIO_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "public", "assets", "audio", "adventure.mp3")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MAPS_DIR = os.path.join(ROOT, "design", "maps")
 
-_bgm_on = True
+# Tile ids (must match src/sim/map.ts).
+FLOOR, WALL, COVER, WATER = 0, 1, 2, 3
+TILE_NAMES = {FLOOR: "floor", WALL: "wall", COVER: "cover", WATER: "water"}
+TILE_SOLID = {FLOOR: False, WALL: True, COVER: True, WATER: False}
+TILE_COST = {FLOOR: 1, WALL: 1, COVER: 1, WATER: 2}
+HEX = "0123456789abcdef"
 
-
-def load_tuning():
-    try:
-        with open(TUNING_PATH, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return {}
-
-
-_t = load_tuning()
-
-# Default tuning in world units (from tuning.json), scaled to px for the sandbox.
-DEFAULT_PLAYER_SPEED = float(_t.get("playerSpeed", 6)) * SCALE
-DEFAULT_ENEMY_SPEED = float(_t.get("enemySpeed", 3)) * SCALE
-DEFAULT_PICKUP_RADIUS = float(_t.get("pickupRadius", 1.6)) * SCALE
-SPRINT_SPEED = float(_t.get("sprintSpeed", 9))
-SPRINT_MULT = SPRINT_SPEED / float(_t.get("playerSpeed", 6))
-ENEMY_COUNT = int(_t.get("enemyCount", 4))
-ITEM_COUNT = int(_t.get("itemCount", 6))
-
-# Live-tunable values (adjust with keys, read the HUD, S saves back to tuning.json)
-player_speed = DEFAULT_PLAYER_SPEED
-enemy_speed = DEFAULT_ENEMY_SPEED
-pickup_radius = DEFAULT_PICKUP_RADIUS
-
-C_BG = 1
-C_BORDER = 5
-C_PLAYER = 11
-C_ENEMY = 8
-C_ITEM = 10
-C_TEXT = 7
+# Pyxel default-16 palette indices used for tiles + HUD.
+TILE_PAL = {FLOOR: 1, WALL: 6, COVER: 3, WATER: 12}
+FALLBACK_PAL = 14
+PAL_PLAYER = 11
+PAL_ITEM = 10
+PAL_TEXT = 7
+PAL_BG = 0
 
 
-class Entity:
-    def __init__(self, x, z, kind):
-        self.x = x
-        self.z = z
-        self.kind = kind
-        self.dir_x = 0.0
-        self.dir_z = 0.0
-        self.timer = 0.0
+class Map:
+    """2D (optionally multi-slice) tile map + the game's collision rules."""
+
+    def __init__(self, data):
+        self.id = data.get("id", "map")
+        self.name = data.get("name", self.id)
+        self.width = int(data["width"])
+        self.height = int(data["height"])
+        self.cell_size = data.get("cellSize", 1)
+        self.seed = data.get("seed")
+        self.spawns = data.get("spawns", {})
+        self._use_slices = "slices" in data
+        raw = data["slices"] if self._use_slices else [data["tiles"]]
+        self.slices = [[HEX.index(c) for c in s] for s in raw]
+        n = self.width * self.height
+        if any(len(s) != n for s in self.slices):
+            raise ValueError(f"slice length != {n}")
+
+    def tile_at(self, cx, cy, z):
+        if cx < 0 or cx >= self.width or cy < 0 or cy >= self.height:
+            return WALL
+        return self.slices[z][cy * self.width + cx]
+
+    def set_tile(self, cx, cy, z, t):
+        self.slices[z][cy * self.width + cx] = t
+
+    def half(self):
+        return (self.width * self.cell_size) / 2, (self.height * self.cell_size) / 2
+
+    def world_to_cell(self, x, z):
+        hw, hh = self.half()
+        return int((x + hw) / self.cell_size), int((z + hh) / self.cell_size)
+
+    def cell_to_world(self, cx, cy):
+        hw, hh = self.half()
+        return (cx + 0.5) * self.cell_size - hw, (cy + 0.5) * self.cell_size - hh
+
+    def is_solid(self, x, z, sl=0):
+        return TILE_SOLID.get(self.tile_at(*self.world_to_cell(x, z), sl), True)
+
+    def move_cost(self, x, z, sl=0):
+        return TILE_COST.get(self.tile_at(*self.world_to_cell(x, z), sl), 1)
+
+    def resolve_move(self, x, z, dx, dz, sl=0):
+        nx, nz = x + dx, z + dz
+        if self.is_solid(nx, z, sl):
+            nx = x
+        if self.is_solid(nx, nz, sl):
+            nz = z
+        return nx, nz
+
+    def to_json(self):
+        out = {
+            "id": self.id,
+            "name": self.name,
+            "width": self.width,
+            "height": self.height,
+            "cellSize": self.cell_size,
+            "seed": self.seed,
+        }
+        enc = lambda tiles: "".join(HEX[t] for t in tiles)
+        if self._use_slices:
+            out["slices"] = [enc(s) for s in self.slices]
+        else:
+            out["tiles"] = enc(self.slices[0])
+        if self.spawns:
+            out["spawns"] = self.spawns
+        return out
 
 
-class World:
-    """Top-down arena with player, wandering enemies, and items to collect."""
-
-    def __init__(self, seed=1337):
-        self.rng = random.Random(seed)  # deterministic spawns so iterations compare
-        self.player = Entity(0, 0, "player")
-        self.entities = [self.player]
-        for _ in range(ENEMY_COUNT):
-            self.entities.append(Entity(*self.spawn(), "enemy"))
-        for _ in range(ITEM_COUNT):
-            self.entities.append(Entity(*self.spawn(), "item"))
-        self.score = 0
-
-    def spawn(self):
-        return (self.rng.uniform(-BOUNDS, BOUNDS), self.rng.uniform(-BOUNDS, BOUNDS))
-
-    def step(self, dt, move_x, move_z, sprint):
-        p = self.player
-        speed = player_speed * (SPRINT_MULT if sprint else 1.0)
-        p.x = max(-BOUNDS, min(BOUNDS, p.x + move_x * speed * dt))
-        p.z = max(-BOUNDS, min(BOUNDS, p.z + move_z * speed * dt))
-
-        for e in self.entities:
-            if e.kind != "enemy":
-                continue
-            e.timer -= dt
-            if e.timer <= 0 or abs(e.x) > BOUNDS or abs(e.z) > BOUNDS:
-                angle = self.rng.random() * 2 * math.pi
-                e.dir_x, e.dir_z = math.cos(angle), math.sin(angle)
-                e.timer = 1.0 + self.rng.random() * 3.0
-                e.x = max(-BOUNDS, min(BOUNDS, e.x))
-                e.z = max(-BOUNDS, min(BOUNDS, e.z))
-            e.x += e.dir_x * enemy_speed * dt
-            e.z += e.dir_z * enemy_speed * dt
-
-        for e in self.entities:
-            if e.kind != "item":
-                continue
-            if abs(e.x - p.x) < pickup_radius and abs(e.z - p.z) < pickup_radius:
-                self.score += 1
-                e.x, e.z = self.spawn()
+def load_map(map_id):
+    with open(os.path.join(MAPS_DIR, map_id, "map.json"), encoding="utf-8") as f:
+        return Map(json.load(f))
 
 
-world = World()
+def save_map_to(path, m):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(m.to_json(), f, indent=2)
+        f.write("\n")
 
 
-def save_tuning():
-    """Write the current live values back to design/tuning.json (world units)."""
-    data = {
-        "playerSpeed": round(player_speed / SCALE, 3),
-        "sprintSpeed": round(player_speed * SPRINT_MULT / SCALE, 3),
-        "enemySpeed": round(enemy_speed / SCALE, 3),
-        "pickupRadius": round(pickup_radius / SCALE, 3),
-        "enemyCount": ENEMY_COUNT,
-        "itemCount": ITEM_COUNT,
-    }
-    try:
-        with open(TUNING_PATH, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2)
-            f.write("\n")
-        return "saved"
-    except OSError:
-        return "save failed"
+def save_map(map_id, m):
+    save_map_to(os.path.join(MAPS_DIR, map_id, "map.json"), m)
+
+
+# --- editor state ----------------------------------------------------------
+map_id = "sample"
+m = None
+cam_x = 0
+cam_y = 0
+slice_idx = 0
+selected_tile = WALL
+msg = ""
+player = [0.0, 0.0]
+
+
+def clamp(v, lo, hi):
+    return lo if v < lo else hi if v > hi else v
 
 
 def update():
-    global player_speed, enemy_speed, pickup_radius, _bgm_on
-    if pyxel.btn(pyxel.KEY_Q):
+    global cam_x, cam_y, slice_idx, selected_tile, msg
+    if pyxel.btnp(pyxel.KEY_Q) or pyxel.btnp(pyxel.KEY_ESCAPE):
         pyxel.quit()
-    if pyxel.btnp(pyxel.KEY_M):
-        _bgm_on = not _bgm_on
-        if _bgm_on:
-            pyxel.play(0, 7, loop=True)
-        else:
-            pyxel.stop(0)
     if pyxel.btnp(pyxel.KEY_LEFTBRACKET):
-        player_speed = max(10.0, player_speed - 5.0)
+        slice_idx = max(0, slice_idx - 1)
     if pyxel.btnp(pyxel.KEY_RIGHTBRACKET):
-        player_speed += 5.0
-    if pyxel.btnp(pyxel.KEY_COMMA):
-        pickup_radius = max(2.0, pickup_radius - 0.5)
-    if pyxel.btnp(pyxel.KEY_PERIOD):
-        pickup_radius += 0.5
-    if pyxel.btnp(pyxel.KEY_R):
-        enemy_speed = max(0.0, enemy_speed - 2.0)
-    if pyxel.btnp(pyxel.KEY_T):
-        enemy_speed += 2.0
-    if pyxel.btnp(pyxel.KEY_U):
-        player_speed = DEFAULT_PLAYER_SPEED
-        enemy_speed = DEFAULT_ENEMY_SPEED
-        pickup_radius = DEFAULT_PICKUP_RADIUS
+        slice_idx = min(len(m.slices) - 1, slice_idx + 1)
+    for k in (pyxel.KEY_0, pyxel.KEY_1, pyxel.KEY_2, pyxel.KEY_3):
+        if pyxel.btnp(k):
+            selected_tile = k - pyxel.KEY_0
+
+    if pyxel.btn(pyxel.KEY_LEFT):
+        cam_x -= 1
+    if pyxel.btn(pyxel.KEY_RIGHT):
+        cam_x += 1
+    if pyxel.btn(pyxel.KEY_UP):
+        cam_y -= 1
+    if pyxel.btn(pyxel.KEY_DOWN):
+        cam_y += 1
+    cam_x = clamp(cam_x, 0, max(0, m.width - VIEW))
+    cam_y = clamp(cam_y, 0, max(0, m.height - VIEW))
+
+    left = pyxel.btn(pyxel.MOUSE_BUTTON_LEFT)
+    right = pyxel.btn(pyxel.MOUSE_BUTTON_RIGHT)
+    if left or right:
+        px = cam_x + pyxel.mouse_x // CELL
+        py = cam_y + pyxel.mouse_y // CELL
+        if 0 <= px < m.width and 0 <= py < m.height:
+            m.set_tile(px, py, slice_idx, selected_tile if left else FLOOR)
+
     if pyxel.btnp(pyxel.KEY_P):
-        save_tuning()
-
-    move_x = int(pyxel.btn(pyxel.KEY_D)) - int(pyxel.btn(pyxel.KEY_A))
-    move_z = int(pyxel.btn(pyxel.KEY_S)) - int(pyxel.btn(pyxel.KEY_W))
-    sprint = pyxel.btn(pyxel.KEY_LSHIFT) or pyxel.btn(pyxel.KEY_RSHIFT)
-    world.step(1.0 / 60.0, move_x, move_z, sprint)
+        save_map(map_id, m)
+        msg = f"saved {map_id}/map.json (pnpm map:pack {map_id})"
 
 
-def sx(x):
-    return W // 2 + int(x)
-
-
-def sy(z):
-    return H // 2 + int(z)
+def draw_map():
+    for oy in range(VIEW):
+        for ox in range(VIEW):
+            cx, cy = cam_x + ox, cam_y + oy
+            if 0 <= cx < m.width and 0 <= cy < m.height:
+                t = m.tile_at(cx, cy, slice_idx)
+                pyxel.rect(ox * CELL, oy * CELL, CELL, CELL, TILE_PAL.get(t, FALLBACK_PAL))
+    for sx, sz in m.spawns.get("players", []):
+        cx, cy = m.world_to_cell(sx, sz)
+        if cam_x <= cx < cam_x + VIEW and cam_y <= cy < cam_y + VIEW:
+            pyxel.rectb((cx - cam_x) * CELL, (cy - cam_y) * CELL, CELL, CELL, PAL_PLAYER)
 
 
 def draw():
-    pyxel.cls(C_BG)
-    pyxel.rectb(1, 1, W - 2, H - 2, C_BORDER)
-    for e in world.entities:
-        if e.kind == "player":
-            pyxel.rect(sx(e.x) - 3, sy(e.z) - 3, 7, 7, C_PLAYER)
-        elif e.kind == "enemy":
-            pyxel.rect(sx(e.x) - 3, sy(e.z) - 3, 7, 7, C_ENEMY)
-        else:
-            pyxel.rect(sx(e.x) - 2, sy(e.z) - 2, 5, 5, C_ITEM)
-    pyxel.text(4, 3, f"score {world.score}  WASD move  SHIFT sprint  Q quit", C_TEXT)
-    pyxel.text(
-        4,
-        11,
-        f"speed {player_speed:.0f}  sprint {player_speed * SPRINT_MULT:.0f}  "
-        f"enemy {enemy_speed:.0f}  pickup {pickup_radius:.1f}",
-        C_TEXT,
-    )
-    pyxel.text(4, 19, "[ ] speed   , . pickup   R T enemy   U reset   P save   M music", C_TEXT)
+    pyxel.cls(PAL_BG)
+    draw_map()
+    pyxel.rect(0, 0, W, 26, PAL_BG)
+    pyxel.text(3, 3, f"{m.id} {m.width}x{m.height} slice {slice_idx}/{len(m.slices) - 1} tile {TILE_NAMES[selected_tile]}", PAL_TEXT)
+    pyxel.text(3, 12, "[ ] slice  0-3 tile  arrows pan  L/R click paint  P save  Q quit", PAL_TEXT)
+    if msg:
+        pyxel.text(3, 21, msg, PAL_ITEM)
 
 
-def smoke():
-    pyxel.init(W, H, headless=True)
-    for _ in range(120):
-        update()
-        draw()
-    print(f"smoke ok: entities={len(world.entities)} score={world.score} "
-          f"speed={player_speed:.0f} enemy={enemy_speed:.0f} pickup={pickup_radius:.1f}")
+# --- play test (same collision) -------------------------------------------
+def init_player():
+    global player
+    if m.spawns.get("players"):
+        player = list(m.spawns["players"][0])
+    else:
+        player = list(m.cell_to_world(m.width // 2, m.height // 2))
 
 
-def start_bgm():
-    """Load the CC0 track and loop it as the sandbox's background music."""
-    try:
-        pyxel.sounds[7].pcm(AUDIO_PATH)
-        pyxel.play(0, 7, loop=True)
-    except Exception as e:  # noqa: BLE001 — music is optional
-        print(f"BGM unavailable: {e}")
+def update_play():
+    global cam_x, cam_y
+    if pyxel.btnp(pyxel.KEY_Q) or pyxel.btnp(pyxel.KEY_ESCAPE):
+        pyxel.quit()
+    dx = int(pyxel.btn(pyxel.KEY_D)) - int(pyxel.btn(pyxel.KEY_A))
+    dz = int(pyxel.btn(pyxel.KEY_S)) - int(pyxel.btn(pyxel.KEY_W))
+    cost = m.move_cost(player[0], player[1], slice_idx)
+    step = 6.0 / 60.0
+    player[0], player[1] = m.resolve_move(player[0], player[1], dx * step / cost, dz * step / cost, slice_idx)
+    cx, cy = m.world_to_cell(player[0], player[1])
+    cam_x = clamp(cx - VIEW // 2, 0, max(0, m.width - VIEW))
+    cam_y = clamp(cy - VIEW // 2, 0, max(0, m.height - VIEW))
+
+
+def draw_play():
+    pyxel.cls(PAL_BG)
+    draw_map()
+    cx, cy = m.world_to_cell(player[0], player[1])
+    pyxel.rect((cx - cam_x) * CELL + 2, (cy - cam_y) * CELL + 2, CELL - 4, CELL - 4, PAL_PLAYER)
+    pyxel.text(3, 3, f"{m.id}  WASD move (same collision)  Q quit", PAL_TEXT)
+
+
+# --- smoke self-test -------------------------------------------------------
+def smoke(mid):
+    mp = load_map(mid)
+    assert mp.width * mp.height == len(mp.slices[0]), "tile count mismatch"
+    assert mp.tile_at(0, 0, 0) == WALL, "expected wall border at (0,0)"
+    assert mp.tile_at(1, 1, 0) == FLOOR, "expected floor at (1,1)"
+    # collision: wall solid; a westward move from floor (1,1) is blocked by (0,1).
+    fx, fz = mp.cell_to_world(1, 1)
+    assert mp.is_solid(*mp.cell_to_world(0, 0), 0) is True
+    nx, _ = mp.resolve_move(fx, fz, -mp.cell_size, 0, 0)
+    assert nx == fx, "move into a wall was not blocked"
+    # edit → save to a temp file → reload → verify the edit persisted.
+    mp.set_tile(1, 1, 0, WATER)
+    tmp = os.path.join(tempfile.gettempdir(), "gowmap-smoke-map.json")
+    save_map_to(tmp, mp)
+    m2 = Map(json.load(open(tmp, encoding="utf-8")))
+    assert m2.tile_at(1, 1, 0) == WATER, "edit did not persist"
+    print(f"smoke ok: {mp.id} {mp.width}x{mp.height} tiles={len(mp.slices[0])} "
+          f"slices={len(mp.slices)} collision+save ok")
 
 
 def main():
-    pyxel.init(W, H, title="NetInfantry design sandbox", fps=60)
-    start_bgm()
-    pyxel.run(update, draw)
+    mode = "edit"
+    mid = "sample"
+    for a in sys.argv[1:]:
+        if a == "--smoke":
+            mode = "smoke"
+        elif a == "--play":
+            mode = "play"
+        elif not a.startswith("--"):
+            mid = a
+
+    global m, map_id
+    map_id = mid
+    m = load_map(mid)
+
+    if mode == "smoke":
+        smoke(mid)
+        return
+
+    pyxel.init(W, H, title=f"NetInfantry map editor — {mid}", fps=60)
+    if mode == "play":
+        init_player()
+        pyxel.run(update_play, draw_play)
+    else:
+        pyxel.run(update, draw)
 
 
 if __name__ == "__main__":
-    if "--smoke" in sys.argv:
-        smoke()
-    else:
-        main()
+    main()

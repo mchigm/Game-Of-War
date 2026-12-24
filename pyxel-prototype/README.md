@@ -1,13 +1,10 @@
-# NetInfantry design sandbox (Pyxel)
+# NetInfantry map editor (Pyxel)
 
-A fast-iteration **game design** prototype for NetInfantry, using
-[Pyxel](https://github.com/kitao/pyxel) (Python retro game engine).
-
-**Purpose:** iterate on movement feel, palette, spawn density, and the pickup
-loop in minutes instead of browser refresh cycles. Findings are ported into
-the real engine (`src/sim`, `src/render`). This prototype is **not** the
-shipped game — the shipped game is the TypeScript browser build (URL-only PWA,
-WebGPU/WebGL2, WebRTC P2P networking), which Pyxel/Python cannot host.
+A 2D map editor for NetInfantry's `.gowmap` maps, built on
+[Pyxel](https://github.com/kitao/pyxel). It edits one Z-slice at a time in a
+256×256 top-down window, pans over large maps, paints tiles, and writes edited
+cells back to the map source. The shipped game is the TypeScript browser build;
+this editor is an authoring tool.
 
 ## Setup (once)
 
@@ -21,28 +18,33 @@ pip install pyxel
 
 ```bash
 conda activate netinfantry-pyxel
-python main.py            # opens the game window (Q or ESC quits)
-python main.py --smoke    # headless self-test, prints one line
+python main.py [<map-id>]        # editor (map-id defaults to "sample")
+python main.py --play [<map-id>] # move a player with the game's collision
+python main.py --smoke           # headless self-test (prints one line)
 ```
 
-## Controls
+Or from the repo root: `pnpm map:edit [<map-id>]`.
 
-- WASD — move; Shift — sprint; Q — quit.
-- **Live tuning:** `[` `]` player speed, `,` `.` pickup radius, `R` `T` enemy speed, `U` reset. Current values show on screen.
-- **`P` — save tuning** to `design/tuning.json`, the file the TypeScript engine (`src/sim/world.ts`) reads — so tuning here drives the real game directly (no manual porting).
-- **`M` — toggle the BGM**: the sandbox loops `public/assets/audio/adventure.mp3` (the same CC0 track the game uses), loaded via `pyxel.sounds[7].pcm(...)` at runtime.
-- Green = player, red = enemies, yellow = items; score = items collected.
+## Editor controls
 
-## Design mapping to the TS engine
+- **arrows** — pan the 256×256 window over the map.
+- **`[` `]`** — change Z-slice (single-slice maps have one).
+- **`0`–`3`** — select tile (floor / wall / cover / water).
+- **left-click** — paint the selected tile; **right-click** — erase to floor.
+- **`P`** — save edits to `design/maps/<id>/map.json`, then run
+  `pnpm map:pack <id>` to rebuild `public/maps/<id>.gowmap`.
+- **`Q`** / **`Esc`** — quit.
 
-The sandbox and the engine share **`design/tuning.json`** (world units). The sandbox
-scales by `SCALE = 10` px per world-unit; `P` writes the live values back to the file.
+## `--play` controls
 
-| Sandbox (px) | Shared value (tuning.json, world units) | TS engine (`src/sim/world.ts`) |
-|---|---|---|
-| `player_speed` / `sprint` | `playerSpeed` / `sprintSpeed` (6 / 9 m/s) | `PLAYER_SPEED` / `SPRINT_SPEED` |
-| `pickup_radius` | `pickupRadius` (1.6) | `PICKUP_RADIUS` |
-| `enemy_speed` | `enemySpeed` (3) | `ENEMY_SPEED` |
-| `ENEMY_COUNT` / `ITEM_COUNT` | `enemyCount` / `itemCount` | `DEFAULT_*_COUNT` |
-| deterministic `random.Random(seed)` | — | `mulberry32` (`src/core/rng.ts`) |
-| palette constants | — | `COLOR` map in `src/main.ts` |
+**WASD** — move a player marker using the same collision rules as the game
+(walls/cover are solid, water is slow, map bounds block). **`Q`** quits.
+
+## Data
+
+Maps live in `design/maps/<id>/` as `map.json` (+ optional `manifest.json` and
+`generation.txt`). `map.json` holds `width`/`height`/`cellSize`/`seed`, a compact
+hex `tiles` string (tile ids `0` floor · `1` wall · `2` cover · `3` water, `0–f`
+reserved), and `spawns` (`players`/`enemies`/`items` as world `[x, z]`). A map may
+also carry a `slices` array (one hex string per Z-layer) for multi-slice editing.
+The TS engine reads the same format via `src/sim/gowmap.ts`.

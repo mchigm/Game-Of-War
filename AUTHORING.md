@@ -93,4 +93,12 @@ A map is authored as a folder under `design/maps/<id>/` with three files, then p
   (runtime reads it via `src/sim/gowmap.ts`). Dimensions are capped at 32768²; each
   entry must stay ≤ 0.5 GB.
 
+### Editing in the Pyxel sandbox
+
+`pnpm map:edit <id>` (or `python pyxel-prototype/main.py <id>`) opens a 2D editor:
+pan a 256×256 window over the map, `[`/`]` change Z-slice, `0`–`3` pick a tile,
+left/right-click paint/erase, `P` saves back to `map.json`. `--play` tests movement
+with the same collision the game uses; `--smoke` is a headless self-test. Then
+`pnpm map:pack <id>` rebuilds the `.gowmap`.
+
 Full plan: `docs/plans/full-game-map.md`.
