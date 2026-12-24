@@ -143,6 +143,9 @@ worker (sim.worker.ts)
   `lastHeard`, elects the smallest responsive peer id, and promotes on leader silence;
   `World.serializeState`/`deserialize` hand the new host the full state (entities, scores,
   AI, RNG, tick) so migration no longer resets the match.
+- **Lockstep mesh** (`lockstep.ts`, step 2): `LockstepMesh` runs a deterministic `World`
+  from tick-sequenced inputs broadcast to all peers (no leader); idle peers get neutral
+  input so they never block; `stateChecksum()` gives a quantized hash for resync detection.
 - **Host/client wiring** (in `main.ts`): slot assignment (`nextSlot`), spectator `-1`,
   announce on peer join + every 10 s, `recordGlobalPickup` (signed `inc` CRDT op), host
   migration (MVP: re-init a fresh world + reassign slots). A host that loses the election

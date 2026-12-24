@@ -52,7 +52,10 @@ No linter/formatter, CI, or backend config exists. Do not add tooling that impli
   heartbeats (`lastHeard`), elects the smallest responsive peer id, and promotes on leader
   silence; the new host resumes from the last `WorldState` (`World.serializeState`/
   `deserializeState` — entities, scores, AI, RNG, tick), so migration no longer resets the
-  world. Full lockstep mesh (step 2) is still pending. The live two-browser test (Debug P2)
+  world. Full lockstep mesh (step 2) is implemented in `src/net/lockstep.ts`
+  (tick-sequenced broadcast inputs, neutral for idle peers, quantized state checksum).
+  The Trystero adapter that wires `ReplicatedHost`/`LockstepMesh` + input-broadcast into
+  `session.ts`/`main.ts` remains browser-only. The live two-browser test (Debug P2)
   is still pending.
 
 ## P3 replication (implemented — transport-agnostic)
