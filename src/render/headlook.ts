@@ -6,8 +6,9 @@
  *  - The head turns freely relative to the body up to ±MAX_HEAD_OFFSET (85°).
  *  - Beyond that, the body is forced to turn (BODY_CATCH_UP_RATE) until the
  *    body↔head angle is ≤ CATCH_UP_OFFSET (15°).
- *  - Sprinting does NOT re-align the head: the current head offset is kept
- *    and turning rotates the body and head together as one unit.
+ *  - Sprinting START resets the head offset (the view snaps to the body's
+ *    facing); while sprinting, the head stays fixed to the body and turning
+ *    rotates the body and head together as one unit.
  *
  * Pure — no DOM, no timers. Advance via `update(turnDelta, sprint, dtSec)`.
  */
@@ -31,6 +32,8 @@ export class HeadLook {
   headYaw = 0;
   /** +1 body catching up right, -1 left, 0 idle. */
   private catchDir: 1 | -1 | 0 = 0;
+  /** Previous frame's sprint state — detects the sprint START edge. */
+  private wasSprint = false;
 
   /** Head angle relative to the body, wrapped to (-π, π]; + = head right. */
   get headOffset(): number {
@@ -39,12 +42,16 @@ export class HeadLook {
 
   /**
    * Advance one frame. `turnDelta` is a yaw delta in radians (positive = turn
-   * right); while `sprint` is held the current head offset is preserved and
-   * body + head turn together; `dtSec` is the frame time.
+   * right); the sprint START resets the head to the body, then the head stays
+   * fixed to the body while sprinting; `dtSec` is the frame time.
    */
   update(turnDelta: number, sprint: boolean, dtSec: number): void {
     if (sprint) {
-      // Sprint keeps the current head offset: body and head turn as one unit.
+      if (!this.wasSprint) {
+        // Sprint start: snap the view to the body's facing.
+        this.headYaw = this.bodyYaw;
+      }
+      // Head fixed to the body while sprinting: turning rotates both together.
       this.bodyYaw += turnDelta;
       this.headYaw += turnDelta;
       this.catchDir = 0;
@@ -61,5 +68,6 @@ export class HeadLook {
     }
     this.bodyYaw = wrapAngle(this.bodyYaw);
     this.headYaw = wrapAngle(this.headYaw);
+    this.wasSprint = sprint;
   }
 }

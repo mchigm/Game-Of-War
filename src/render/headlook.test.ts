@@ -44,14 +44,20 @@ describe('HeadLook', () => {
     expect(hl.headOffset).toBeGreaterThanOrEqual(-CATCH_UP_OFFSET - 1e-6);
   });
 
-  it('sprints keeping the current head offset — body and head turn together', () => {
+  it('sprint START resets the head offset, then keeps the head fixed while sprinting', () => {
     const hl = new HeadLook();
     hl.update(0.5, false, DT); // look right first
     expect(hl.headOffset).toBeCloseTo(0.5, 5);
-    hl.update(0.3, true, DT); // sprint + turn right: offset is PRESERVED
-    expect(hl.headOffset).toBeCloseTo(0.5, 5);
+
+    // Sprint start: the view snaps back to the body.
+    hl.update(0, true, DT);
+    expect(hl.headOffset).toBeCloseTo(0, 5);
+
+    // While sprinting, turning rotates body and head together (offset stays 0).
+    hl.update(0.3, true, DT);
+    expect(hl.headOffset).toBeCloseTo(0, 5);
     expect(hl.bodyYaw).toBeCloseTo(0.3, 5);
-    expect(hl.headYaw).toBeCloseTo(0.8, 5);
+    expect(hl.headYaw).toBeCloseTo(0.3, 5);
   });
 
   it('body catch-up rate is faster than a typical view turn rate', () => {

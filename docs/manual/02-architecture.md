@@ -109,8 +109,9 @@ worker (sim.worker.ts)
   the HEAD — it turns freely ±85° relative to the body; beyond that the body
   is forced to turn (3.5 rad/s) until the body↔head angle is ≤15°. Movement and
   the player model follow the BODY, the camera follows the head (freelook).
-  **Sprinting keeps the current head offset**: turning rotates the body and
-  head together as one unit (no re-align).
+  **Sprint START resets the head offset** (the view snaps to the body's facing),
+  then the head stays **fixed to the body while sprinting** — turning rotates
+  the body and head together as one unit.
 - **Lean** (`E` + arrows): Left/Right lean sideways (corrected base: E+→ leans
   right), Up leans up (look over), Down leans down (focus ground). Vertical
   lean raises/lowers the eye height (0.45 m first-person, 0.8 m third-person).
