@@ -27,10 +27,7 @@ import type { WorldState } from "./sim/world.ts";
 const stageEl = document.querySelector<HTMLCanvasElement>("#stage");
 const hudEl = document.querySelector<HTMLDivElement>("#hud");
 const storageEl = document.querySelector<HTMLDivElement>("#storage");
-const exportBtn = document.querySelector<HTMLButtonElement>("#export");
-const importBtn = document.querySelector<HTMLButtonElement>("#import");
 const importFile = document.querySelector<HTMLInputElement>("#import-file");
-const exitBtn = document.querySelector<HTMLButtonElement>("#exit");
 const musicFile = document.querySelector<HTMLInputElement>("#music-file");
 const diagEl = document.querySelector<HTMLDivElement>("#diag");
 const minimapEl = document.querySelector<HTMLCanvasElement>("#minimap");
@@ -38,10 +35,7 @@ if (
   !stageEl ||
   !hudEl ||
   !storageEl ||
-  !exportBtn ||
-  !importBtn ||
   !importFile ||
-  !exitBtn ||
   !musicFile ||
   !diagEl ||
   !minimapEl
@@ -51,10 +45,7 @@ if (
 const stage: HTMLCanvasElement = stageEl;
 const hud: HTMLDivElement = hudEl;
 const storageStatus: HTMLDivElement = storageEl;
-const exportButton: HTMLButtonElement = exportBtn;
-const importButton: HTMLButtonElement = importBtn;
 const importInput: HTMLInputElement = importFile;
-const exitButton: HTMLButtonElement = exitBtn;
 const musicInput: HTMLInputElement = musicFile;
 const diagBox: HTMLDivElement = diagEl;
 const minimapCanvas: HTMLCanvasElement = minimapEl;
@@ -703,10 +694,19 @@ async function start(): Promise<void> {
   });
   setInterval(updateDiag, 1000);
 
-  // Settings tab: multiplayer + custom music controls (moved from the top bar).
+  // Settings tab: multiplayer, save and audio controls.
   const settingsTab = IM_TABS.find((t) => t.id === "settings");
   if (settingsTab) {
     settingsTab.render = (panel) => {
+      const section = (title: string): HTMLParagraphElement => {
+        const p = document.createElement("p");
+        p.textContent = title;
+        p.style.fontWeight = "600";
+        return p;
+      };
+
+      panel.appendChild(section("Multiplayer"));
+
       const hostBtn = document.createElement("button");
       hostBtn.type = "button";
       hostBtn.textContent = "Host";
@@ -727,29 +727,50 @@ async function start(): Promise<void> {
 
       settingsHostButton = hostBtn;
       settingsJoinButton = joinBtn;
+      panel.append(hostBtn, joinBtn);
+
+      panel.appendChild(section("Save"));
+
+      const exportBtn = document.createElement("button");
+      exportBtn.type = "button";
+      exportBtn.textContent = "Export save";
+      exportBtn.addEventListener("click", () => {
+        void storage.exportPrivate().then((json) => {
+          if (json) {
+            download("netinfantry-save.json", json);
+            storageStatus.textContent = "Exported netinfantry-save.json";
+          }
+        });
+      });
+
+      const importBtn = document.createElement("button");
+      importBtn.type = "button";
+      importBtn.textContent = "Import save";
+      importBtn.addEventListener("click", () => importInput.click());
+      panel.append(exportBtn, importBtn);
+
+      panel.appendChild(section("Audio"));
 
       const musicBtn = document.createElement("button");
       musicBtn.type = "button";
       musicBtn.textContent = "Music…";
       musicBtn.addEventListener("click", () => musicInput.click());
+      panel.appendChild(musicBtn);
+
+      panel.appendChild(section("Game"));
+
+      const exitGameBtn = document.createElement("button");
+      exitGameBtn.type = "button";
+      exitGameBtn.textContent = "Exit Game";
+      exitGameBtn.addEventListener("click", exitGame);
+      panel.appendChild(exitGameBtn);
 
       const hint = document.createElement("p");
-      hint.textContent = "Multiplayer + audio controls. More settings to come.";
-
-      panel.append(hostBtn, joinBtn, musicBtn, hint);
+      hint.textContent = "More settings to come.";
+      panel.appendChild(hint);
     };
   }
 
-  exitButton.addEventListener("click", exitGame);
-  exportButton.addEventListener("click", () => {
-    void storage.exportPrivate().then((json) => {
-      if (json) {
-        download("netinfantry-save.json", json);
-        storageStatus.textContent = "Exported netinfantry-save.json";
-      }
-    });
-  });
-  importButton.addEventListener("click", () => importInput.click());
   importInput.addEventListener("change", () => {
     const file = importInput.files?.[0];
     if (!file) return;
