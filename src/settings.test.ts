@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   clampFactor,
+  DEFAULT_IM_SETTINGS,
+  DEFAULT_KEYBINDINGS,
   DEFAULT_MOVEMENT_SETTINGS,
   DEFAULT_VIEW_SETTINGS,
+  keyLabel,
+  loadImSettings,
+  loadKeybindings,
   loadMovementSettings,
   loadViewSettings,
+  sanitizeImSettings,
+  sanitizeKeybindings,
   sanitizeMovementSettings,
   sanitizeViewSettings,
 } from './settings.ts';
@@ -47,6 +54,45 @@ describe('view settings', () => {
     expect(loaded.invertX).toBe(true);
     expect(loaded.sensitivity.up).toBe(2);
     expect(loaded.sensitivity.overall).toBe(1);
+  });
+});
+
+describe('keybindings + IM settings', () => {
+  it('defaults to the standard WASD/arrows/V scheme', () => {
+    expect(DEFAULT_KEYBINDINGS).toEqual({
+      forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'ShiftLeft',
+      lookUp: 'ArrowUp', lookDown: 'ArrowDown', lookLeft: 'ArrowLeft', lookRight: 'ArrowRight',
+      lean: 'KeyE', camera: 'KeyV',
+    });
+    expect(DEFAULT_IM_SETTINGS.defaultTab).toBe('home');
+  });
+
+  it('sanitizes keybindings: bad values fall back per key', () => {
+    const s = sanitizeKeybindings({ forward: '', left: 'KeyZ', sprint: 42 });
+    expect(s.left).toBe('KeyZ');
+    expect(s.forward).toBe('KeyW');
+    expect(s.sprint).toBe('ShiftLeft');
+    expect(s.camera).toBe('KeyV');
+    expect(sanitizeImSettings({ defaultTab: 'items' }).defaultTab).toBe('items');
+    expect(sanitizeImSettings({ defaultTab: '' }).defaultTab).toBe('home');
+  });
+
+  it('loads defaults when storage is broken, values when valid', () => {
+    const broken = { getItem: () => { throw new Error('denied'); }, setItem: () => undefined } as unknown as Storage;
+    expect(loadKeybindings(broken).lean).toBe('KeyE');
+    expect(loadImSettings(broken).defaultTab).toBe('home');
+    const valid = {
+      getItem: () => JSON.stringify({ lookUp: 'KeyI' }),
+      setItem: () => undefined,
+    } as unknown as Storage;
+    expect(loadKeybindings(valid).lookUp).toBe('KeyI');
+  });
+
+  it('formats key labels for display', () => {
+    expect(keyLabel('KeyW')).toBe('W');
+    expect(keyLabel('ArrowUp')).toBe('↑');
+    expect(keyLabel('ShiftLeft')).toBe('Shift');
+    expect(keyLabel('Space')).toBe('Space');
   });
 });
 

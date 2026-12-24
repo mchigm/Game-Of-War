@@ -12,6 +12,8 @@
  *    functions show a "reserved" status; see the tracking issues on GitHub.
  */
 
+import { loadImSettings } from "../settings.ts";
+
 export interface ImTab {
   id: string;
   label: string;
@@ -96,8 +98,15 @@ export function isImOpen(): boolean {
 export function openIm(): void {
   if (open) return;
   open = true;
+  // Reset to the configured default tab on every open (Settings → Menu).
+  const prefs = loadImSettings();
+  activeTab =
+    IM_TABS.find((t) => t.id === prefs.defaultTab) ??
+    IM_TABS.find((t) => t.id === 'home') ??
+    IM_TABS[0]!;
   const el = pane();
   if (el) el.hidden = false;
+  refresh();
   setStatus(`IM open — tab ${activeTab.label}.`);
   onOpen();
 }
@@ -192,4 +201,17 @@ export function initIm(opts: { onOpen(): void; onClose(): void }): void {
   onOpen = opts.onOpen;
   onClose = opts.onClose;
   refresh();
+
+  // Arrow keys switch tabs while the menu is open (hardcoded — the menu
+  // navigation is not rebindable; look keys stay gameplay-only).
+  document.addEventListener('keydown', (e) => {
+    if (!open) return;
+    if (e.code !== 'ArrowLeft' && e.code !== 'ArrowRight') return;
+    const dir = e.code === 'ArrowRight' ? 1 : -1;
+    const idx = IM_TABS.indexOf(activeTab);
+    activeTab = IM_TABS[(idx + dir + IM_TABS.length) % IM_TABS.length]!;
+    refresh();
+    setStatus(`tab ${activeTab.label}.`);
+    e.preventDefault(); // keep the page from scrolling with the arrow key
+  });
 }

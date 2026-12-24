@@ -125,11 +125,14 @@ worker (sim.worker.ts)
   Exit, Text, Console, Select, Expand, and four reserved slots) is the left
   header column; each tab's **content panel** fills the body cell
   (`ImTab.render` builds it lazily); tabs without one show a placeholder.
-  **Settings** sections: **Multiplayer** (Host/Join — close the menu and start
-  the session, disabled once a session exists), **Controls** (invert strafe
-  A/D + forward/back W/S toggles and five per-key speed sliders), **Audio**
-  (Music picker), **View** (invert left/right + up/down toggles and five
-  sensitivity sliders showing effective rad/s).
+  **←/→ arrows switch tabs** while the menu is open, and opening always lands
+  on the configured **default tab** (Settings → Menu; default `home`).
+- **Settings is grouped into categories** — Multiplayer, Controls, Keybinds,
+  Menu, Audio, View, plus reserved Graphics/Sound/Network/Accessibility/About.
+  A **category nav sits on the right**: scrolling the sections highlights the
+  current category, and clicking a nav item smooth-jumps to that section.
+  Keybinds rebind all gameplay keys (click a binding → press the new key, Esc
+  cancels; persisted and read live by `src/input.ts`).
 - The always-on **top-right bar** keeps **Export save / Import save / Exit**
   (Exit tears the game down: worker terminated, session left, loop stopped,
   audio stopped, "Game closed" screen). The bar sits above the IM pane

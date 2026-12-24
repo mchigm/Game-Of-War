@@ -21,12 +21,18 @@ import { audio } from "./audio/audio.ts";
 import { ASSET_FILES, AUDIO_ASSETS, MODEL_ASSETS } from "./assets/manifest.ts";
 import { closeIm, initIm, isImOpen, toggleIm, IM_TABS } from "./menu/im.ts";
 import {
+  keyLabel,
+  loadImSettings,
+  loadKeybindings,
   loadMovementSettings,
   loadViewSettings,
+  saveImSettings,
+  saveKeybindings,
   saveMovementSettings,
   saveViewSettings,
   SENSITIVITY_MAX,
   SENSITIVITY_MIN,
+  type Keybindings,
 } from "./settings.ts";
 import { createOp } from "./world/crdt.ts";
 import { importPublicKey, signPayload } from "./storage/identity.ts";
@@ -83,6 +89,8 @@ const VIEW_PITCH_RATE = 1.6;
 const viewSettings = loadViewSettings();
 /** Movement prefs (invert axes + per-key speed), persisted in localStorage. */
 const movementSettings = loadMovementSettings();
+/** Keybindings (rebindable in Settings → Keybinds), read live by the input layer. */
+const keybindings = loadKeybindings();
 
 /**
  * Apply movement settings to raw key input: per-key speed factors (keyed on
@@ -223,6 +231,7 @@ const input = bindInput({
   onToggle() {
     camera.toggleMode();
   },
+  getKeymap: () => keybindings,
 });
 
 /** Integrated-menu pause: freeze the sim worker while the pane is open. */
@@ -744,43 +753,61 @@ async function start(): Promise<void> {
   });
   setInterval(updateDiag, 1000);
 
-  // Settings tab: multiplayer, save and audio controls.
+  // Settings tab: grouped sections with a scroll-spy category nav on the right.
   const settingsTab = IM_TABS.find((t) => t.id === "settings");
   if (settingsTab) {
     settingsTab.render = (panel) => {
-      const section = (title: string): HTMLParagraphElement => {
-        const p = document.createElement("p");
-        p.textContent = title;
-        p.style.fontWeight = "600";
-        return p;
+      const wrap = document.createElement("div");
+      wrap.style.cssText = "display:flex;gap:10px;align-items:flex-start;";
+
+      const scrollBox = document.createElement("div");
+      scrollBox.style.cssText =
+        "flex:1;min-width:0;max-height:44vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:4px;";
+
+      const nav = document.createElement("div");
+      nav.style.cssText = "display:flex;flex-direction:column;gap:2px;min-width:118px;position:sticky;top:0;";
+
+      const sections: Array<{ id: string; el: HTMLElement }> = [];
+      const navItems: Array<{ id: string; btn: HTMLButtonElement }> = [];
+
+      const addSection = (id: string, title: string): HTMLElement => {
+        const sec = document.createElement("div");
+        sec.dataset.section = id;
+        const heading = document.createElement("p");
+        heading.textContent = title;
+        heading.style.cssText = "font-weight:600;margin:0 0 4px;";
+        sec.append(heading);
+        sections.push({ id, el: sec });
+        scrollBox.appendChild(sec);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = title;
+        btn.addEventListener("click", () => {
+          sec.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+        navItems.push({ id, btn });
+        nav.appendChild(btn);
+        return sec;
       };
 
-      panel.appendChild(section("Multiplayer"));
+      // Scroll-spy: highlight the nav item of the section at the top of the view.
+      const highlight = (): void => {
+        const top = scrollBox.scrollTop + 24;
+        let current = sections[0]?.id ?? "";
+        for (const s of sections) {
+          if (s.el.offsetTop <= top) current = s.id;
+        }
+        for (const n of navItems) n.btn.classList.toggle("active", n.id === current);
+      };
+      scrollBox.addEventListener("scroll", highlight);
 
-      const hostBtn = document.createElement("button");
-      hostBtn.type = "button";
-      hostBtn.textContent = "Host";
-      hostBtn.disabled = session !== null;
-      hostBtn.addEventListener("click", () => {
-        closeIm();
-        void startHost();
-      });
-
-      const joinBtn = document.createElement("button");
-      joinBtn.type = "button";
-      joinBtn.textContent = "Join";
-      joinBtn.disabled = session !== null;
-      joinBtn.addEventListener("click", () => {
-        closeIm();
-        void startClient();
-      });
-
-      settingsHostButton = hostBtn;
-      settingsJoinButton = joinBtn;
-      panel.append(hostBtn, joinBtn);
-
-      // Shared helpers for the Controls/View sections: ✓ toggles + live sliders.
-      const toggle = (label: string, initial: boolean, apply: (on: boolean) => void): void => {
+      // Shared row helpers (append into a given section container).
+      const toggle = (
+        container: HTMLElement,
+        label: string,
+        initial: boolean,
+        apply: (on: boolean) => void,
+      ): void => {
         const btn = document.createElement("button");
         btn.type = "button";
         const set = (on: boolean): void => {
@@ -792,13 +819,14 @@ async function start(): Promise<void> {
           set(next);
           apply(next);
         });
-        panel.appendChild(btn);
+        container.appendChild(btn);
       };
       const displays: Array<{ span: HTMLSpanElement; text: () => string }> = [];
       const refreshDisplays = (): void => {
         for (const d of displays) d.span.textContent = d.text();
       };
       const slider = (
+        container: HTMLElement,
         label: string,
         initial: number,
         onChange: (v: number) => void,
@@ -826,90 +854,191 @@ async function start(): Promise<void> {
           refreshDisplays();
         });
         row.append(name, input, value);
-        panel.appendChild(row);
+        container.appendChild(row);
       };
 
-      panel.appendChild(section("Controls"));
+      // --- Multiplayer ---
+      const mpSec = addSection("multiplayer", "Multiplayer");
+      const hostBtn = document.createElement("button");
+      hostBtn.type = "button";
+      hostBtn.textContent = "Host";
+      hostBtn.disabled = session !== null;
+      hostBtn.addEventListener("click", () => {
+        closeIm();
+        void startHost();
+      });
+      const joinBtn = document.createElement("button");
+      joinBtn.type = "button";
+      joinBtn.textContent = "Join";
+      joinBtn.disabled = session !== null;
+      joinBtn.addEventListener("click", () => {
+        closeIm();
+        void startClient();
+      });
+      settingsHostButton = hostBtn;
+      settingsJoinButton = joinBtn;
+      mpSec.append(hostBtn, joinBtn);
 
-      toggle("Invert strafe left/right", movementSettings.invertStrafe, (on) => {
+      // --- Controls ---
+      const ctrlSec = addSection("controls", "Controls");
+      toggle(ctrlSec, "Invert strafe left/right", movementSettings.invertStrafe, (on) => {
         movementSettings.invertStrafe = on;
         saveMovementSettings(movementSettings);
       });
-      toggle("Invert forward/back", movementSettings.invertForwardBack, (on) => {
+      toggle(ctrlSec, "Invert forward/back", movementSettings.invertForwardBack, (on) => {
         movementSettings.invertForwardBack = on;
         saveMovementSettings(movementSettings);
       });
-
       const msens = movementSettings.sensitivity;
-      slider("Overall ×", msens.overall, (v) => {
+      slider(ctrlSec, "Overall ×", msens.overall, (v) => {
         msens.overall = v;
         saveMovementSettings(movementSettings);
       }, () => `${msens.overall.toFixed(2)}×`);
-      slider("Forward (W)", msens.forward, (v) => {
+      slider(ctrlSec, "Forward (W)", msens.forward, (v) => {
         msens.forward = v;
         saveMovementSettings(movementSettings);
       }, () => `${(msens.overall * msens.forward).toFixed(2)}×`);
-      slider("Back (S)", msens.back, (v) => {
+      slider(ctrlSec, "Back (S)", msens.back, (v) => {
         msens.back = v;
         saveMovementSettings(movementSettings);
       }, () => `${(msens.overall * msens.back).toFixed(2)}×`);
-      slider("Strafe left (A)", msens.left, (v) => {
+      slider(ctrlSec, "Strafe left (A)", msens.left, (v) => {
         msens.left = v;
         saveMovementSettings(movementSettings);
       }, () => `${(msens.overall * msens.left).toFixed(2)}×`);
-      slider("Strafe right (D)", msens.right, (v) => {
+      slider(ctrlSec, "Strafe right (D)", msens.right, (v) => {
         msens.right = v;
         saveMovementSettings(movementSettings);
       }, () => `${(msens.overall * msens.right).toFixed(2)}×`);
-      refreshDisplays();
 
-      panel.appendChild(section("Audio"));
+      // --- Keybinds ---
+      const kbSec = addSection("keybinds", "Keybinds");
+      const kbHint = document.createElement("p");
+      kbHint.textContent = "Click a binding, then press the new key (Esc cancels).";
+      kbSec.appendChild(kbHint);
+      const KEYBIND_ROWS: Array<[keyof Keybindings, string]> = [
+        ['forward', 'Move forward'],
+        ['back', 'Move back'],
+        ['left', 'Strafe left'],
+        ['right', 'Strafe right'],
+        ['sprint', 'Sprint'],
+        ['lookUp', 'Look up'],
+        ['lookDown', 'Look down'],
+        ['lookLeft', 'Look left'],
+        ['lookRight', 'Look right'],
+        ['lean', 'Lean'],
+        ['camera', 'Camera toggle'],
+      ];
+      for (const [action, label] of KEYBIND_ROWS) {
+        const row = document.createElement("label");
+        row.style.cssText =
+          "display:flex;gap:8px;align-items:center;color:#dfe6ee;font:12px system-ui,sans-serif;";
+        const name = document.createElement("span");
+        name.style.width = "110px";
+        name.textContent = label;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = keyLabel(keybindings[action]);
+        btn.addEventListener("click", () => {
+          btn.textContent = "Press a key…";
+          const onKey = (e: KeyboardEvent): void => {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            window.removeEventListener("keydown", onKey, true);
+            if (e.code === "Escape") {
+              btn.textContent = keyLabel(keybindings[action]);
+              return;
+            }
+            keybindings[action] = e.code;
+            saveKeybindings(keybindings);
+            btn.textContent = keyLabel(e.code);
+          };
+          window.addEventListener("keydown", onKey, true);
+        });
+        row.append(name, btn);
+        kbSec.appendChild(row);
+      }
 
+      // --- Menu ---
+      const menuSec = addSection("menu", "Menu");
+      const menuRow = document.createElement("label");
+      menuRow.style.cssText =
+        "display:flex;gap:8px;align-items:center;color:#dfe6ee;font:12px system-ui,sans-serif;";
+      const menuName = document.createElement("span");
+      menuName.style.width = "110px";
+      menuName.textContent = "Default tab";
+      const tabSelect = document.createElement("select");
+      for (const tab of IM_TABS) {
+        const opt = document.createElement("option");
+        opt.value = tab.id;
+        opt.textContent = tab.label;
+        tabSelect.appendChild(opt);
+      }
+      tabSelect.value = loadImSettings().defaultTab;
+      tabSelect.addEventListener("change", () => {
+        saveImSettings({ defaultTab: tabSelect.value });
+      });
+      menuRow.append(menuName, tabSelect);
+      menuSec.appendChild(menuRow);
+
+      // --- Audio ---
+      const audioSec = addSection("audio", "Audio");
       const musicBtn = document.createElement("button");
       musicBtn.type = "button";
       musicBtn.textContent = "Music…";
       musicBtn.addEventListener("click", () => musicInput.click());
-      panel.appendChild(musicBtn);
+      audioSec.appendChild(musicBtn);
 
-      panel.appendChild(section("View"));
-
-      toggle("Invert left/right", viewSettings.invertX, (on) => {
+      // --- View ---
+      const viewSec = addSection("view", "View");
+      toggle(viewSec, "Invert left/right", viewSettings.invertX, (on) => {
         viewSettings.invertX = on;
         saveViewSettings(viewSettings);
       });
-      toggle("Invert up/down", viewSettings.invertY, (on) => {
+      toggle(viewSec, "Invert up/down", viewSettings.invertY, (on) => {
         viewSettings.invertY = on;
         saveViewSettings(viewSettings);
       });
-
-      // Sensitivity sliders: overall × per-direction; the readout shows the
-      // effective rad/s (base rate × overall × direction), updated live.
       const sens = viewSettings.sensitivity;
-      slider("Overall ×", sens.overall, (v) => {
+      slider(viewSec, "Overall ×", sens.overall, (v) => {
         sens.overall = v;
         saveViewSettings(viewSettings);
       }, () => `${sens.overall.toFixed(2)}×`);
-      slider("Turn left", sens.left, (v) => {
+      slider(viewSec, "Turn left", sens.left, (v) => {
         sens.left = v;
         saveViewSettings(viewSettings);
       }, () => `${(VIEW_YAW_RATE * sens.overall * sens.left).toFixed(2)} rad/s`);
-      slider("Turn right", sens.right, (v) => {
+      slider(viewSec, "Turn right", sens.right, (v) => {
         sens.right = v;
         saveViewSettings(viewSettings);
       }, () => `${(VIEW_YAW_RATE * sens.overall * sens.right).toFixed(2)} rad/s`);
-      slider("Look up", sens.up, (v) => {
+      slider(viewSec, "Look up", sens.up, (v) => {
         sens.up = v;
         saveViewSettings(viewSettings);
       }, () => `${(VIEW_PITCH_RATE * sens.overall * sens.up).toFixed(2)} rad/s`);
-      slider("Look down", sens.down, (v) => {
+      slider(viewSec, "Look down", sens.down, (v) => {
         sens.down = v;
         saveViewSettings(viewSettings);
       }, () => `${(VIEW_PITCH_RATE * sens.overall * sens.down).toFixed(2)} rad/s`);
-      refreshDisplays();
 
-      const hint = document.createElement("p");
-      hint.textContent = "More settings to come.";
-      panel.appendChild(hint);
+      // --- Reserved common categories ---
+      for (const [id, title] of [
+        ['graphics', 'Graphics'],
+        ['sound', 'Sound'],
+        ['network', 'Network'],
+        ['accessibility', 'Accessibility'],
+        ['about', 'About'],
+      ] as const) {
+        const sec = addSection(id, title);
+        const p = document.createElement("p");
+        p.textContent = "Reserved — coming soon.";
+        sec.appendChild(p);
+      }
+
+      refreshDisplays();
+      wrap.append(scrollBox, nav);
+      panel.appendChild(wrap);
+      highlight();
     };
   }
 
