@@ -67,6 +67,26 @@ describe('humanoid hitboxes', () => {
     expect(arm.center[2]).toBeCloseTo(0.15, 6);
   });
 
+  it('rotates the HEAD hitbox with the head view (headYaw), not the body', () => {
+    // Head ellipsoid half-extents: x .075, z .0875. A point along world +z at
+    // .085 fits the z axis but is outside the x axis.
+    const p: [number, number, number] = [0, 1.65, 0.085];
+
+    const bodyOnly = hitboxesFor({ ...pose, yaw: 0 });
+    const head0 = bodyOnly.parts.find((part) => part.shape === 'ellipsoid')!;
+    expect(head0.yaw).toBe(0);
+    expect(pointInPart(head0, p)).toBe(true); // z-axis aligned → inside
+
+    const lookingRight = hitboxesFor({ ...pose, yaw: 0, headYaw: Math.PI / 2 });
+    const head90 = lookingRight.parts.find((part) => part.shape === 'ellipsoid')!;
+    expect(head90.yaw).toBeCloseTo(Math.PI / 2, 9);
+    expect(pointInPart(head90, p)).toBe(false); // long axis now along world X
+
+    // Body parts still rotate with the body, not the head.
+    const leg = lookingRight.parts[0]!;
+    expect(leg.yaw).toBe(0);
+  });
+
   it('aabb overlap: positive, touching, and disjoint cases', () => {
     const a = collisionBoxFor({ ...pose, x: 0, z: 0 });
     const b = collisionBoxFor({ ...pose, x: 0.1, z: 0 });

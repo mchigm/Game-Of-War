@@ -72,7 +72,10 @@ worker (sim.worker.ts)
   .225×.15×.6), neck (cylinder .05³), head (ellipsoid .15×.175×.10), arms (4 boxes:
   per side .075×.10×.15 upper + .025×.20×.5 forearm). The whole-body collision
   AABB is `0.75 × totalWidth` (person width .375 ± .1875 lean) × 0.22 deep × the
-  pose's current height (standing 1.7). `pointInPart`/`aabbOverlap` are the
+  pose's current height (standing 1.7). **The head part rotates with the view**:
+  `HumanoidPose.headYaw` (defaults to the body yaw) rotates the head ellipsoid
+  independently — e.g. the freelook head offset. Arms/legs are static for now
+  (issues #10/#11). `pointInPart`/`aabbOverlap` are the
   shape-aware hit tests; `World.hitboxesForEntity(id)` exposes them per entity.
   Settings → Debug → **Show collision boxes** renders the wireframe AABBs
   (not the part hitboxes) via `Renderer.setDebugBoxes`.
