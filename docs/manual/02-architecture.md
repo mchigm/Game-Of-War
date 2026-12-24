@@ -128,11 +128,13 @@ worker (sim.worker.ts)
   **←/→ arrows switch tabs** while the menu is open, and opening always lands
   on the configured **default tab** (Settings → Menu; default `home`).
 - **Settings is grouped into categories** — Multiplayer, Controls, Keybinds,
-  Menu, Audio, View, plus reserved Graphics/Sound/Network/Accessibility/About.
-  A **category nav sits on the right**: scrolling the sections highlights the
-  current category, and clicking a nav item smooth-jumps to that section.
-  Keybinds rebind all gameplay keys (click a binding → press the new key, Esc
-  cancels; persisted and read live by `src/input.ts`).
+  Menu, Audio, View, plus reserved Graphics/Sound/Network/Accessibility/About
+  and **Reset** (restores view, movement, keybinds and menu settings to
+  defaults and re-renders the pane). A **category nav sits on the right**:
+  scrolling the sections highlights the current category, and clicking a nav
+  item smooth-jumps to that section. Keybinds rebind all gameplay keys (click
+  a binding → press the new key, Esc cancels; persisted and read live by
+  `src/input.ts`) — the **HUD key hint** reflects the live bindings too.
 - The always-on **top-right bar** keeps **Export save / Import save / Exit**
   (Exit tears the game down: worker terminated, session left, loop stopped,
   audio stopped, "Game closed" screen). The bar sits above the IM pane

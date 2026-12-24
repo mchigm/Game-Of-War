@@ -19,8 +19,12 @@ import { createPeerBindings, type PeerBindings } from "./net/bindings.ts";
 import { WorldGossip } from "./world/gossip.ts";
 import { audio } from "./audio/audio.ts";
 import { ASSET_FILES, AUDIO_ASSETS, MODEL_ASSETS } from "./assets/manifest.ts";
-import { closeIm, initIm, isImOpen, toggleIm, IM_TABS } from "./menu/im.ts";
+import { closeIm, initIm, isImOpen, toggleIm, refreshIm, IM_TABS } from "./menu/im.ts";
 import {
+  DEFAULT_IM_SETTINGS,
+  DEFAULT_KEYBINDINGS,
+  DEFAULT_MOVEMENT_SETTINGS,
+  DEFAULT_VIEW_SETTINGS,
   keyLabel,
   loadImSettings,
   loadKeybindings,
@@ -302,7 +306,11 @@ function updateHud(): void {
     suffix = selfPlayerId >= 0 ? ` | player ${selfPlayerId}` : " | spectator";
   hud.textContent =
     `NetInfantry — ${renderer.backend} | camera ${camera.mode}${suffix} | map ${worldMap.name} | ` +
-    `score ${curr?.score ?? 0} | WASD move · arrows look · E+←→ lean · V camera · M mute`;
+    `score ${curr?.score ?? 0} | ` +
+    `${keyLabel(keybindings.forward)}${keyLabel(keybindings.back)}${keyLabel(keybindings.left)}${keyLabel(keybindings.right)} move · ` +
+    `${keyLabel(keybindings.lookLeft)}${keyLabel(keybindings.lookRight)}${keyLabel(keybindings.lookUp)}${keyLabel(keybindings.lookDown)} look · ` +
+    `${keyLabel(keybindings.lean)}+${keyLabel(keybindings.lookLeft)}/${keyLabel(keybindings.lookRight)} lean · ` +
+    `${keyLabel(keybindings.sprint)} sprint · ${keyLabel(keybindings.camera)} camera · M mute`;
 }
 
 function drawMinimap(): void {
@@ -1034,6 +1042,29 @@ async function start(): Promise<void> {
         p.textContent = "Reserved — coming soon.";
         sec.appendChild(p);
       }
+
+      // --- Reset ---
+      const resetSec = addSection("reset", "Reset");
+      const resetBtn = document.createElement("button");
+      resetBtn.type = "button";
+      resetBtn.textContent = "Reset all settings to defaults";
+      resetBtn.addEventListener("click", () => {
+        viewSettings.invertX = DEFAULT_VIEW_SETTINGS.invertX;
+        viewSettings.invertY = DEFAULT_VIEW_SETTINGS.invertY;
+        Object.assign(viewSettings.sensitivity, DEFAULT_VIEW_SETTINGS.sensitivity);
+        movementSettings.invertStrafe = DEFAULT_MOVEMENT_SETTINGS.invertStrafe;
+        movementSettings.invertForwardBack = DEFAULT_MOVEMENT_SETTINGS.invertForwardBack;
+        Object.assign(movementSettings.sensitivity, DEFAULT_MOVEMENT_SETTINGS.sensitivity);
+        Object.assign(keybindings, DEFAULT_KEYBINDINGS);
+        saveViewSettings(viewSettings);
+        saveMovementSettings(movementSettings);
+        saveKeybindings(keybindings);
+        saveImSettings(DEFAULT_IM_SETTINGS);
+        refreshIm(); // rebuild the Settings UI (and tabs) with the defaults
+      });
+      const resetHint = document.createElement("p");
+      resetHint.textContent = "Restores view, movement, keybinds and menu settings.";
+      resetSec.append(resetBtn, resetHint);
 
       refreshDisplays();
       wrap.append(scrollBox, nav);
