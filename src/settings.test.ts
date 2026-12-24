@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   clampFactor,
+  DEFAULT_MOVEMENT_SETTINGS,
   DEFAULT_VIEW_SETTINGS,
+  loadMovementSettings,
   loadViewSettings,
+  sanitizeMovementSettings,
   sanitizeViewSettings,
 } from './settings.ts';
 
@@ -44,5 +47,36 @@ describe('view settings', () => {
     expect(loaded.invertX).toBe(true);
     expect(loaded.sensitivity.up).toBe(2);
     expect(loaded.sensitivity.overall).toBe(1);
+  });
+});
+
+describe('movement settings', () => {
+  it('defaults to no inversion and unity per-key speed', () => {
+    expect(DEFAULT_MOVEMENT_SETTINGS.invertStrafe).toBe(false);
+    expect(DEFAULT_MOVEMENT_SETTINGS.invertForwardBack).toBe(false);
+    for (const key of ['overall', 'forward', 'back', 'left', 'right'] as const) {
+      expect(DEFAULT_MOVEMENT_SETTINGS.sensitivity[key]).toBe(1);
+    }
+  });
+
+  it('sanitizes partial/corrupted data', () => {
+    const s = sanitizeMovementSettings({ invertStrafe: true, sensitivity: { right: -5, back: 'y' } });
+    expect(s.invertStrafe).toBe(true);
+    expect(s.invertForwardBack).toBe(false);
+    expect(s.sensitivity.right).toBe(0.1);
+    expect(s.sensitivity.back).toBe(1);
+    expect(s.sensitivity.overall).toBe(1);
+  });
+
+  it('loads defaults when storage is broken, values when valid', () => {
+    const broken = { getItem: () => { throw new Error('denied'); }, setItem: () => undefined } as unknown as Storage;
+    expect(loadMovementSettings(broken).invertForwardBack).toBe(false);
+    const valid = {
+      getItem: () => JSON.stringify({ invertForwardBack: true, sensitivity: { forward: 1.5 } }),
+      setItem: () => undefined,
+    } as unknown as Storage;
+    const loaded = loadMovementSettings(valid);
+    expect(loaded.invertForwardBack).toBe(true);
+    expect(loaded.sensitivity.forward).toBe(1.5);
   });
 });
