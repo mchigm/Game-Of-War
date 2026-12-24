@@ -1,4 +1,5 @@
 import type { EntitySnapshot } from './types.ts';
+import type { MapJson } from './gowmap.ts';
 
 /** Input from a player, expressed in view space (moveX strafe, moveZ forward). */
 export interface InputState {
@@ -12,6 +13,8 @@ export interface InitMessage {
   type: 'init';
   seed: number;
   playerCount?: number;
+  /** Map to simulate on (JSON form). Absent → flat arena. */
+  map?: MapJson;
 }
 
 export interface InputMessage {

@@ -44,6 +44,9 @@ export function createWebGL2Renderer(canvas: HTMLCanvasElement): Renderer {
 
   return {
     backend: 'webgl2',
+    setMap() {
+      // Superseded reference renderer — no map support.
+    },
     resize() {
       gl.viewport(0, 0, canvas.width, canvas.height);
     },

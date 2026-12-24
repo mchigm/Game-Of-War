@@ -17,6 +17,7 @@
       #controls button { font: 12px system-ui, sans-serif; padding: 4px 10px; border: 1px solid #4a5568; border-radius: 4px; background: #2d3748; color: #dfe6ee; cursor: pointer; }
       #diag { position: fixed; right: 12px; bottom: 12px; max-width: 90vw; color: #7fd4a8; font: 11px/1.5 ui-monospace, monospace; background: rgba(20, 24, 30, 0.85); padding: 6px 8px; border-radius: 4px; user-select: none; white-space: pre-wrap; }
       #stage { touch-action: none; }
+      #minimap { position: fixed; left: 12px; bottom: 12px; width: 160px; height: 160px; image-rendering: pixelated; border: 1px solid #4a5568; background: #1a1e24; }
       @media (max-width: 640px) {
         #hud { font-size: 14px; left: max(8px, env(safe-area-inset-left)); top: max(8px, env(safe-area-inset-top)); }
         #storage { font-size: 13px; left: max(8px, env(safe-area-inset-left)); top: 44px; }
@@ -37,6 +38,7 @@
       <input id="import-file" type="file" accept="application/json,.json" hidden />
     </div>
     <canvas id="stage"></canvas>
+    <canvas id="minimap" width="160" height="160"></canvas>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

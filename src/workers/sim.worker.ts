@@ -1,4 +1,5 @@
 import { World } from '../sim/world.ts';
+import { mapFromJson } from '../sim/gowmap.ts';
 import { TICK_MS } from '../sim/tick.ts';
 import type { InputState, WorkerIn, WorkerOut } from '../sim/protocol.ts';
 
@@ -15,7 +16,8 @@ let timer: ReturnType<typeof setInterval> | null = null;
 ctx.addEventListener('message', (event) => {
   const msg = event.data;
   if (msg.type === 'init') {
-    world = new World({ seed: msg.seed, playerCount: msg.playerCount });
+    const map = msg.map ? mapFromJson(msg.map) : undefined;
+    world = new World({ seed: msg.seed, playerCount: msg.playerCount, map });
     inputs.clear();
     ctx.postMessage({ type: 'ready' });
     if (timer) clearInterval(timer);

@@ -93,6 +93,9 @@ export async function createWebGPURenderer(canvas: HTMLCanvasElement): Promise<R
 
   return {
     backend: 'webgpu',
+    setMap() {
+      // Superseded reference renderer — no map support.
+    },
     resize(w, h) {
       context.configure({ device, format, alphaMode: 'opaque' });
       ensureDepth(w, h);

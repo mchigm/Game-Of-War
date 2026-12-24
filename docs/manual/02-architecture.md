@@ -56,23 +56,30 @@ worker (sim.worker.ts)
   `map.json` + optional `generation.txt`; `packGowmap`/`unpackGowmap`/`validateGowmap`
   (dims ≤ 32768², per-entry ≤ 0.5 GB). `pnpm map:pack <id>` packs `design/maps/<id>/`
   → `public/maps/<id>.gowmap`.
-- Protocol (`protocol.ts`): `InitMessage { seed, playerCount? }`, `InputMessage { playerId, input }`,
+- Protocol (`protocol.ts`): `InitMessage { seed, playerCount?, map? }`, `InputMessage { playerId, input }`,
   `SnapshotMessage { tick, score, scores, entities }`.
 - Gameplay constants come from `design/tuning.json` (shared with Pyxel — see 03).
 
 ## Rendering (`src/render`)
 
-- `Renderer` interface: `{ backend, resize, render(frame), dispose }`.
+- `Renderer` interface: `{ backend, setMap(map), resize, render(frame), dispose }`.
 - `babylon-scene.ts` — the only active renderer:
   - engine factory: `new Engine(canvas)` (WebGL2) by default; WebGPU opt-in via `?webgpu=1`
     (flaky swapchain on macOS).
   - `UniversalCamera` positioned/targeted from `CameraPose` each frame (1st/3rd person).
-  - hemisphere + directional light, ground.
+  - hemisphere + directional light.
+  - `setMap(map)` builds the static map: chunked tile ground (a `DynamicTexture` per 16×16
+    chunk, nearest sampling → crisp tiles) + walls/cover as **thin instances** (one box
+    mesh, one matrix per cell).
   - loads each `MODEL_ASSETS[kind].file` once via `SceneLoader.ImportMeshAsync`, plays
     animation groups looped; per-entity nodes are cloned from the loaded root, positioned/
     rotated/scaled each frame, and **disposed when they leave the frame** (picked items).
   - a code-side "bob" on entity id 0 stands in for real animation (replaced by authored
     glTF animation in M2).
+- `Minimap` (`src/render/minimap.ts`) + `src/render/palette.ts`: 2D overlay drawn from a
+  downsampled tile grid + player dots; map name/id shown in the HUD/diagnostics.
+- Map loading: `?map=<id>` fetches `public/maps/<id>.gowmap` (else the flat arena); the map
+  JSON is sent to the worker in `InitMessage.map`.
 - `Camera` (`camera.ts`): yaw/pitch, `poseFor(playerPos)` → eye/target/fov; toggle `V`.
 - **Superseded but kept**: `webgpu.ts`, `webgl2.ts`, `math.ts` (the original custom
   renderer + matrix/cube code). Not imported by `main.ts`; `math.test.ts` still covers the

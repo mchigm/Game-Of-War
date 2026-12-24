@@ -3,8 +3,11 @@
 
 import { Camera } from "./render/camera.ts";
 import { createBabylonRenderer } from "./render/babylon-scene.ts";
+import { Minimap } from "./render/minimap.ts";
 import type { Renderer, RenderEntity } from "./render/renderer.ts";
 import type { EntityKind } from "./sim/types.ts";
+import { flatMap, type MapDef } from "./sim/map.ts";
+import { mapToJson, unpackGowmap } from "./sim/gowmap.ts";
 import type { InputState, SnapshotMessage, WorkerOut } from "./sim/protocol.ts";
 import { TICK_MS } from "./sim/tick.ts";
 import { bindInput } from "./input.ts";
@@ -28,6 +31,7 @@ const exportBtn = document.querySelector<HTMLButtonElement>("#export");
 const importBtn = document.querySelector<HTMLButtonElement>("#import");
 const importFile = document.querySelector<HTMLInputElement>("#import-file");
 const diagEl = document.querySelector<HTMLDivElement>("#diag");
+const minimapEl = document.querySelector<HTMLCanvasElement>("#minimap");
 if (
   !stageEl ||
   !hudEl ||
@@ -37,7 +41,8 @@ if (
   !exportBtn ||
   !importBtn ||
   !importFile ||
-  !diagEl
+  !diagEl ||
+  !minimapEl
 ) {
   throw new Error("Missing #stage, #hud, or UI elements");
 }
@@ -50,6 +55,7 @@ const exportButton: HTMLButtonElement = exportBtn;
 const importButton: HTMLButtonElement = importBtn;
 const importInput: HTMLInputElement = importFile;
 const diagBox: HTMLDivElement = diagEl;
+const minimapCanvas: HTMLCanvasElement = minimapEl;
 
 const COLOR: Record<EntityKind, [number, number, number]> = {
   player: [0.3, 0.8, 0.4],
@@ -89,6 +95,8 @@ let lastQualityChangeAt = 0;
 let lastFrameAt = 0;
 let diagVisible = false;
 let gpuInfo = "unknown";
+let worldMap: MapDef = flatMap();
+let minimap: Minimap | null = null;
 
 const networkState = createNetworkMonitor();
 const replicationGuard = createReplicationGuard(networkState);
@@ -223,7 +231,16 @@ function updateHud(): void {
   if (mode === "host") suffix = ` | host (code ${roomCode})`;
   else if (mode === "client")
     suffix = selfPlayerId >= 0 ? ` | player ${selfPlayerId}` : " | spectator";
-  hud.textContent = `NetInfantry — ${renderer.backend} | camera ${camera.mode}${suffix} | score ${curr?.score ?? 0}`;
+  hud.textContent = `NetInfantry — ${renderer.backend} | camera ${camera.mode}${suffix} | map ${worldMap.name} | score ${curr?.score ?? 0}`;
+}
+
+function drawMinimap(): void {
+  if (!minimap || !curr) return;
+  minimap.draw(
+    curr.entities
+      .filter((e) => e.kind === "player")
+      .map((e) => ({ x: e.x, z: e.z, self: e.id === selfId() })),
+  );
 }
 
 /** Frame-time driven quality tiers: drop render resolution when slow, recover when fast. */
@@ -248,7 +265,7 @@ function updateDiag(): void {
     `backend ${renderer?.backend ?? "—"} | gpu ${gpuInfo} | fps ${fps} | ` +
     `quality ${qualityScale.toFixed(2)} | mode ${mode} | self ${selfPlayerId} | peers ${session?.peerIds.length ?? 0} | ` +
     `tick ${curr?.tick ?? 0} | models ${Object.keys(MODEL_ASSETS).length} | audio ${audioState} | ` +
-    `events ${storage.privateEventCount} | id ${storage.identity?.fingerprint.slice(0, 12) ?? "—"} | no telemetry`;
+    `events ${storage.privateEventCount} | map ${worldMap.id} | id ${storage.identity?.fingerprint.slice(0, 12) ?? "—"} | no telemetry`;
 }
 
 async function updateStorageStatus(): Promise<void> {
@@ -288,7 +305,28 @@ function routeFromHash(): void {
 }
 
 function initHostWorker(): void {
-  worker.postMessage({ type: "init", seed: 1337, playerCount: MAX_PLAYERS });
+  postInit(MAX_PLAYERS);
+}
+
+function postInit(playerCount?: number): void {
+  worker.postMessage({ type: "init", seed: 1337, playerCount, map: mapToJson(worldMap) });
+}
+
+async function loadMap(): Promise<MapDef> {
+  const id = new URLSearchParams(window.location.search).get("map");
+  if (id) {
+    try {
+      const res = await fetch(`${import.meta.env.BASE_URL}maps/${id}.gowmap`);
+      if (res.ok) {
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        return unpackGowmap(bytes).map;
+      }
+      console.warn(`map "${id}" not found — using flat arena`);
+    } catch (err) {
+      console.warn(`failed to load map "${id}":`, err);
+    }
+  }
+  return flatMap();
 }
 
 function assignSlot(peerId: string): void {
@@ -489,12 +527,16 @@ function frame(now: number): void {
     });
   }
   updateHud();
+  drawMinimap();
   requestAnimationFrame(frame);
 }
 
 async function start(): Promise<void> {
   sizeCanvas();
   renderer = await createBabylonRenderer(stage);
+  worldMap = await loadMap();
+  renderer.setMap(worldMap);
+  minimap = new Minimap(minimapCanvas, worldMap);
 
   await storage.init();
   await storage.appendPrivate("p:session", {
@@ -570,7 +612,7 @@ async function start(): Promise<void> {
   window.addEventListener("hashchange", routeFromHash);
 
   // Local single-player world (the default mode).
-  worker.postMessage({ type: "init", seed: 1337 });
+  postInit();
 
   resize();
   requestAnimationFrame(frame);

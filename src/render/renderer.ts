@@ -1,4 +1,5 @@
 import type { CameraPose } from './camera.ts';
+import type { MapDef } from '../sim/map.ts';
 
 export interface RenderEntity {
   id: number;
@@ -19,6 +20,8 @@ export type RendererBackend = 'webgpu' | 'webgl2';
 
 export interface Renderer {
   readonly backend: RendererBackend;
+  /** (Re)build static map geometry (tile ground + instanced walls/cover). */
+  setMap(map: MapDef): void;
   resize(width: number, height: number): void;
   render(frame: RenderFrame): void;
   dispose(): void;

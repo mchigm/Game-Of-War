@@ -1,12 +1,16 @@
 import {
   Color3,
   DirectionalLight,
+  DynamicTexture,
   Engine,
   HemisphericLight,
+  Matrix,
   MeshBuilder,
+  Quaternion,
   Scene,
   SceneLoader,
   StandardMaterial,
+  Texture,
   TransformNode,
   UniversalCamera,
   Vector3,
@@ -16,6 +20,8 @@ import { RegisterGLTFFileLoader } from '@babylonjs/loaders/glTF/glTFFileLoader.p
 import { RegisterGLTF2Loader } from '@babylonjs/loaders/glTF/2.0/glTFLoader.pure';
 import { WebGPUEngine } from '@babylonjs/core/Engines/webgpuEngine';
 import { MODEL_ASSETS, MODEL_BASE_URL } from '../assets/manifest.ts';
+import { TILE_COVER, TILE_WALL, type MapDef } from '../sim/map.ts';
+import { tileColor, type RGB } from './palette.ts';
 import type { Renderer, RenderEntity, RenderFrame } from './renderer.ts';
 
 interface EntityNode {
@@ -23,11 +29,14 @@ interface EntityNode {
   box: TransformNode; // placeholder, hidden once the model loads
 }
 
+/** Ground is split into 16×16-cell chunks (streaming/LOD can cull these later). */
+const CHUNK = 16;
+
 /**
- * Babylon.js renderer (WebGPU engine with WebGL2 fallback). Reuses the shared
- * `Renderer` interface so `main.ts` keeps driving its own rAF loop and snapshot
- * interpolation; this layer only positions/rotates/scales one node per entity
- * and renders a frame. Models come from `MODEL_ASSETS` (see manifest).
+ * Babylon.js renderer (WebGL2 default, WebGPU opt-in via ?webgpu=1). Reuses the
+ * shared `Renderer` interface so `main.ts` keeps driving its own rAF loop and
+ * snapshot interpolation; this layer only positions/rotates/scales one node per
+ * entity and renders a frame. Models come from `MODEL_ASSETS` (see manifest).
  */
 export async function createBabylonRenderer(canvas: HTMLCanvasElement): Promise<Renderer> {
   // WebGPU's swapchain is flaky on macOS (flashing, crash on resize, "destroyed
@@ -66,11 +75,6 @@ export async function createBabylonRenderer(canvas: HTMLCanvasElement): Promise<
   const camera = new UniversalCamera('cam', new Vector3(0, 4, -8), scene);
   camera.minZ = 0.05;
   camera.maxZ = 500;
-
-  const ground = MeshBuilder.CreateGround('ground', { width: 400, height: 400 }, scene);
-  const groundMat = new StandardMaterial('groundMat', scene);
-  groundMat.diffuseColor = new Color3(0.12, 0.15, 0.2);
-  ground.material = groundMat;
 
   // Register the base glTF 2.0 loader (no extensions) to keep the bundle small.
   // Models must be exported without Draco/KTX2/meshopt compression (see AUTHORING.md).
@@ -119,10 +123,96 @@ export async function createBabylonRenderer(canvas: HTMLCanvasElement): Promise<
     return node;
   }
 
+  // --- static map geometry -------------------------------------------------
+  let mapRoot: TransformNode | null = null;
+
+  function buildInstances(
+    name: string,
+    cells: Array<[number, number]>,
+    cell: number,
+    height: number,
+    hw: number,
+    hh: number,
+    parent: TransformNode,
+    color: RGB,
+  ): void {
+    if (cells.length === 0) return;
+    const box = MeshBuilder.CreateBox(name, { size: 1 }, scene);
+    const matrices = new Float32Array(cells.length * 16);
+    for (let i = 0; i < cells.length; i++) {
+      const [cx, cy] = cells[i]!;
+      const x = (cx + 0.5) * cell - hw;
+      const z = (cy + 0.5) * cell - hh;
+      Matrix.Compose(
+        new Vector3(cell, height, cell),
+        Quaternion.Identity(),
+        new Vector3(x, height / 2, z),
+      ).copyToArray(matrices, i * 16);
+    }
+    box.thinInstanceSetBuffer('matrix', matrices, 16, false);
+    const mat = new StandardMaterial(`${name}-mat`, scene);
+    mat.diffuseColor = new Color3(color[0], color[1], color[2]);
+    box.material = mat;
+    box.parent = parent;
+  }
+
+  function setMap(map: MapDef): void {
+    if (mapRoot) {
+      mapRoot.dispose();
+      mapRoot = null;
+    }
+    const root = new TransformNode('map-root', scene);
+    mapRoot = root;
+    const cell = map.cellSize;
+    const hw = (map.width * cell) / 2;
+    const hh = (map.height * cell) / 2;
+    const wallCells: Array<[number, number]> = [];
+    const coverCells: Array<[number, number]> = [];
+
+    for (let cy0 = 0; cy0 < map.height; cy0 += CHUNK) {
+      for (let cx0 = 0; cx0 < map.width; cx0 += CHUNK) {
+        const cw = Math.min(CHUNK, map.width - cx0);
+        const ch = Math.min(CHUNK, map.height - cy0);
+        const tex = new DynamicTexture(
+          `map-tex-${cx0}-${cy0}`,
+          { width: cw, height: ch },
+          scene,
+          false,
+          Texture.NEAREST_SAMPLINGMODE,
+        );
+        const ctx = tex.getContext();
+        for (let y = 0; y < ch; y++) {
+          for (let x = 0; x < cw; x++) {
+            const tile = map.tiles[(cy0 + y) * map.width + (cx0 + x)] ?? 0;
+            const [r, g, b] = tileColor(tile);
+            ctx.fillStyle = `rgb(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)})`;
+            ctx.fillRect(x, y, 1, 1);
+            if (tile === TILE_WALL) wallCells.push([cx0 + x, cy0 + y]);
+            else if (tile === TILE_COVER) coverCells.push([cx0 + x, cy0 + y]);
+          }
+        }
+        tex.update(false);
+        const mat = new StandardMaterial(`map-mat-${cx0}-${cy0}`, scene);
+        mat.diffuseTexture = tex;
+        mat.specularColor = Color3.Black();
+        const ground = MeshBuilder.CreateGround(`map-gnd-${cx0}-${cy0}`, { width: cw * cell, height: ch * cell }, scene);
+        const gx = (cx0 + cw / 2) * cell - hw;
+        const gz = (cy0 + ch / 2) * cell - hh;
+        ground.position = new Vector3(gx, 0, gz);
+        ground.material = mat;
+        ground.parent = root;
+      }
+    }
+
+    buildInstances('map-walls', wallCells, cell, 1.0, hw, hh, root, [0.38, 0.38, 0.44]);
+    buildInstances('map-cover', coverCells, cell, 0.5, hw, hh, root, [0.24, 0.36, 0.26]);
+  }
+
   let elapsed = 0;
 
   return {
     backend,
+    setMap,
     resize(width: number, height: number) {
       try {
         // Use the backing-store size the caller computed (high-DPI aware).
