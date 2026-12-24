@@ -115,6 +115,11 @@ const manifest = {
     resourcepacks: [], // reserved: resource packs (future)
     behaviorpacks: [], // reserved: behaviour packs tune IM functions etc. (future)
   },
+  // Map settings applied by the engine at load time. firstPersonOnly=false here
+  // so the demo stays usable in 3rd person; the sample map sets it true (FP-only).
+  settings: {
+    camera: { firstPersonOnly: false },
+  },
   extensions: {
     features: ['tiles', 'spawns', 'cover', 'water', 'seed', 'cellSize'],
   },
