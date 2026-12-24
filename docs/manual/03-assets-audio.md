@@ -58,6 +58,9 @@ under `public/assets/`. `manifest.test.ts` fails if a referenced file is missing
 A 2D Python prototype for tuning game *feel* (not the shipped game).
 
 - Run: `conda run -n netinfantry-pyxel python pyxel-prototype/main.py` (window) or `--smoke` (headless).
+- **BGM**: the sandbox loops the CC0 track `public/assets/audio/adventure.mp3` at startup
+  via `pyxel.sounds[7].pcm(...)`; `M` toggles it. (Pyxel's `pcm()` plays an external WAV/OGG/MP3
+  at runtime — it is *not* embedded into the `.pyxres` on save.)
 - **Shared tuning link**: `design/tuning.json` is the single source of gameplay constants,
   read by both `src/sim/world.ts` and the sandbox (the sandbox scales by `SCALE = 10` px
   per world-unit). Tune live (`[ ]` speed, `, .` pickup, `R T` enemy, `U` reset), press **`P`**

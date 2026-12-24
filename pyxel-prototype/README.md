@@ -30,6 +30,7 @@ python main.py --smoke    # headless self-test, prints one line
 - WASD — move; Shift — sprint; Q — quit.
 - **Live tuning:** `[` `]` player speed, `,` `.` pickup radius, `R` `T` enemy speed, `U` reset. Current values show on screen.
 - **`P` — save tuning** to `design/tuning.json`, the file the TypeScript engine (`src/sim/world.ts`) reads — so tuning here drives the real game directly (no manual porting).
+- **`M` — toggle the BGM**: the sandbox loops `public/assets/audio/adventure.mp3` (the same CC0 track the game uses), loaded via `pyxel.sounds[7].pcm(...)` at runtime.
 - Green = player, red = enemies, yellow = items; score = items collected.
 
 ## Design mapping to the TS engine

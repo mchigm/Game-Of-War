@@ -16,6 +16,7 @@ Controls:
     [ ]  player speed        , .  pickup radius
     R T  enemy speed         U    reset tuning to defaults
     P    save tuning to design/tuning.json (feeds the TS engine)
+    M    toggle background music (the CC0 game track)
 
 Design language mirrors the TS game: green = player, red = enemies,
 yellow = items; score = items collected.
@@ -34,6 +35,9 @@ SCALE = 10.0  # px per world-unit (1 m = 10 px)
 
 # Shared tuning with the TypeScript engine (design/tuning.json).
 TUNING_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "design", "tuning.json")
+AUDIO_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "public", "assets", "audio", "adventure.mp3")
+
+_bgm_on = True
 
 
 def load_tuning():
@@ -144,9 +148,15 @@ def save_tuning():
 
 
 def update():
-    global player_speed, enemy_speed, pickup_radius
+    global player_speed, enemy_speed, pickup_radius, _bgm_on
     if pyxel.btn(pyxel.KEY_Q):
         pyxel.quit()
+    if pyxel.btnp(pyxel.KEY_M):
+        _bgm_on = not _bgm_on
+        if _bgm_on:
+            pyxel.play(0, 7, loop=True)
+        else:
+            pyxel.stop(0)
     if pyxel.btnp(pyxel.KEY_LEFTBRACKET):
         player_speed = max(10.0, player_speed - 5.0)
     if pyxel.btnp(pyxel.KEY_RIGHTBRACKET):
@@ -198,7 +208,7 @@ def draw():
         f"enemy {enemy_speed:.0f}  pickup {pickup_radius:.1f}",
         C_TEXT,
     )
-    pyxel.text(4, 19, "[ ] speed   , . pickup   R T enemy   U reset   P save", C_TEXT)
+    pyxel.text(4, 19, "[ ] speed   , . pickup   R T enemy   U reset   P save   M music", C_TEXT)
 
 
 def smoke():
@@ -210,8 +220,18 @@ def smoke():
           f"speed={player_speed:.0f} enemy={enemy_speed:.0f} pickup={pickup_radius:.1f}")
 
 
+def start_bgm():
+    """Load the CC0 track and loop it as the sandbox's background music."""
+    try:
+        pyxel.sounds[7].pcm(AUDIO_PATH)
+        pyxel.play(0, 7, loop=True)
+    except Exception as e:  # noqa: BLE001 — music is optional
+        print(f"BGM unavailable: {e}")
+
+
 def main():
     pyxel.init(W, H, title="NetInfantry design sandbox", fps=60)
+    start_bgm()
     pyxel.run(update, draw)
 
 
