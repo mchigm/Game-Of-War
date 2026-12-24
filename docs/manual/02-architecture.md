@@ -224,13 +224,22 @@ worker (sim.worker.ts)
   are suspended while the pane is open. `I`, `Esc`, or the **Exit** function
   close it.
 - Layout is **table-style**: a horizontal **tab bar** across the top (six tabs:
-  Map, Action, Home, Items, Backpack & Cosmetics, Settings) is the header row;
+  Map, Action, Home, Items, Cosmetics, Settings) is the header row;
   the vertical **function list** (ten fixed functions: Select/Deselect ALL,
   Exit, Text, Console, Select, Expand, and four reserved slots) is the left
   header column; each tab's **content panel** fills the body cell
   (`ImTab.render` builds it lazily); tabs without one show a placeholder.
   **←/→ arrows switch tabs** while the menu is open, and opening always lands
   on the configured **default tab** (Settings → Menu; default `home`).
+- **Items tab = Inventory + backpack access**: shows the `Inventory` section
+  (Primary / Secondary / Special with item names and selected/drawn/phase marks,
+  from the snapshot's `HeldSummary`) and, right under it, a **press-and-hold
+  button that must be held for 3.0 s** to open the backpack
+  (`BACKPACK_HOLD_MS`/`backpackHoldFraction` in `src/menu/im.ts`; pointer hold
+  or focused Space/Enter). Releasing, leaving the button, switching tabs or
+  closing the IM cancels the hold. Opening reveals the reserved Backpack panel
+  (contents are future work, issue #16); closing the IM stows it again. The
+  former “Backpack & Cosmetics” tab is now **Cosmetics** (id `cosmetics`).
 - **Settings is grouped into categories** — Multiplayer, Controls, Keybinds,
   Menu, **Items**, Audio, View, plus reserved Graphics/Sound/Network/Accessibility/About
   and **Reset** (restores view, movement, keybinds, menu, item, debug and control

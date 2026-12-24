@@ -5,7 +5,7 @@
 - **Vitest** in the **`node` environment** (no jsdom installed). Tests live next to code as
   `*.test.ts`; `vite.config.ts` sets `test.include = ['src/**/*.test.ts']`.
 - Commands: `pnpm test` (all), `pnpm vitest run <file>` (one), `pnpm test:watch`.
-- **184 tests across 38 files** (as of the current commit).
+- **185 tests across 38 files** (as of the current commit).
 
 ## What each test file proves
 
