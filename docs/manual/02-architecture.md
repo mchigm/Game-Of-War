@@ -64,7 +64,12 @@ worker (sim.worker.ts)
   renderer + matrix/cube code). Not imported by `main.ts`; `math.test.ts` still covers the
   matrix math.
 - Auto-quality: a frame-time EMA (`frameEma`) scales `deviceRatio()` (→ `qualityScale`
-  1 → 0.5) when slow and recovers when fast.
+  1 → 0.5) when slow and recovers when fast, with a 1s cooldown so the resolution (and
+  swapchain) doesn't flip-flop around a threshold.
+- Resize: `resize()` calls `engine.setSize(w, h)` with the high-DPI backing-store size
+  (not `engine.resize()`, which read the CSS size and mis-sized the WebGPU swapchain —
+  flashing + crash on window resize). WebGPU init is raced against a 4s timeout so a hung
+  adapter falls back to WebGL2.
 
 ## Input (`src/input.ts`)
 
