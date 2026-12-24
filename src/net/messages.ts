@@ -1,5 +1,6 @@
 import type { InputState } from '../sim/protocol.ts';
 import type { EntitySnapshot } from '../sim/types.ts';
+import type { WorldState } from '../sim/world.ts';
 
 /** Client → host: a player's input for the authoritative world. */
 export interface NetInput {
@@ -23,4 +24,11 @@ export interface NetAssign {
   playerId: number;
 }
 
-export type WireMessage = NetInput | NetSnapshot | NetAssign;
+/** Broadcast: heartbeat + latest authoritative world state (for migration). */
+export interface NetState {
+  k: 'state';
+  tick: number;
+  state: WorldState;
+}
+
+export type WireMessage = NetInput | NetSnapshot | NetAssign | NetState;

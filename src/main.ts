@@ -21,6 +21,7 @@ import { AUDIO_ASSETS, MODEL_ASSETS } from "./assets/manifest.ts";
 import { createOp } from "./world/crdt.ts";
 import { importPublicKey, signPayload } from "./storage/identity.ts";
 import { createNetworkMonitor, createReplicationGuard } from "./net/network.ts";
+import type { WorldState } from "./sim/world.ts";
 
 const stageEl = document.querySelector<HTMLCanvasElement>("#stage");
 const hudEl = document.querySelector<HTMLDivElement>("#hud");
@@ -97,6 +98,7 @@ let diagVisible = false;
 let gpuInfo = "unknown";
 let worldMap: MapDef = flatMap();
 let minimap: Minimap | null = null;
+let latestPeerState: { tick: number; state: WorldState } | null = null;
 
 const networkState = createNetworkMonitor();
 const replicationGuard = createReplicationGuard(networkState);
@@ -176,6 +178,11 @@ worker.addEventListener("message", (event: MessageEvent<WorkerOut>) => {
     applySnapshot(msg);
     if (mode === "host" && session)
       session.broadcastSnapshot(toNetSnapshot(msg));
+  } else if (msg.type === "state") {
+    // Heartbeat broadcast: ship the authoritative state so a promoted host can
+    // resume; clients bank the latest state via session.onState.
+    if (mode === "host" && session)
+      session.broadcastState({ k: "state", tick: msg.state.tick, state: msg.state });
   }
 });
 
@@ -308,6 +315,10 @@ function initHostWorker(): void {
   postInit(MAX_PLAYERS);
 }
 
+function restoreState(state: WorldState): void {
+  worker.postMessage({ type: "restore-state", state });
+}
+
 function postInit(playerCount?: number): void {
   worker.postMessage({ type: "init", seed: 1337, playerCount, map: mapToJson(worldMap) });
 }
@@ -405,16 +416,26 @@ function setupPeerSync(): void {
     if (session)
       for (const peerId of session.peerIds) void announceTo(peerId);
   }, 10000);
+
+  // Heartbeat: the host re-broadcasts its authoritative state every tick-interval
+  // so idleness/liveness is detectable and a promoted host can resume the world.
+  setInterval(() => {
+    if (session && mode === "host") worker.postMessage({ type: "get-state" });
+  }, 250);
 }
 
 async function becomeHost(): Promise<void> {
-  // Host migration: re-init the authoritative world and reassign slots.
-  // Full authoritative-state handoff is deferred (see AGENTS.md P2 notes).
+  // Host migration: resume the last authoritative state if we banked one from a
+  // peer (heartbeat handoff), so the match continues instead of resetting.
   mode = "host";
   selfPlayerId = 0;
   slotByPeer = new Map();
   nextSlot = 1;
-  initHostWorker();
+  if (latestPeerState && latestPeerState.state.mapId === worldMap.id) {
+    restoreState(latestPeerState.state);
+  } else {
+    initHostWorker();
+  }
   if (session) for (const peerId of session.peerIds) assignSlot(peerId);
 }
 
@@ -428,6 +449,14 @@ function wireSession(): void {
   });
   session.onAssign((playerId) => {
     selfPlayerId = playerId;
+  });
+  session.onState((_peerId, state) => {
+    // Receive a peer's authoritative state (heartbeat + handoff). The host's own
+    // worker state is authoritative for the snapshot flow; clients bank the
+    // latest state so a promoted host can resume from it (WireMessage.state).
+    if (state.state.mapId === worldMap.id) {
+      latestPeerState = { tick: state.tick, state: state.state };
+    }
   });
 }
 

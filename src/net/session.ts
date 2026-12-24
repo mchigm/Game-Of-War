@@ -2,7 +2,7 @@ import { joinRoom } from 'trystero';
 import type { MessageAction, Room } from 'trystero';
 import { electHost } from './election.ts';
 import { buildTrysteroConfig, NET_CONFIG } from './config.ts';
-import type { NetAssign, NetInput, NetSnapshot } from './messages.ts';
+import type { NetAssign, NetInput, NetSnapshot, NetState } from './messages.ts';
 import type { InputState } from '../sim/protocol.ts';
 import type { ReplicationMessage, ReplicationTransport } from './transport.ts';
 import type { GossipMessage, GossipTransport } from '../world/gossip.ts';
@@ -38,6 +38,7 @@ export class MatchSession {
   private readonly helloAction: MessageAction<HelloMessage>;
   private readonly replAction: MessageAction<ReplicationMessage>;
   private readonly gossipAction: MessageAction<GossipMessage>;
+  private readonly stateAction: MessageAction<NetState>;
   private readonly peers = new Set<string>();
   private readonly callbacks: MatchCallbacks;
   private hostValue: string;
@@ -51,6 +52,7 @@ export class MatchSession {
     helloAction: MessageAction<HelloMessage>,
     replAction: MessageAction<ReplicationMessage>,
     gossipAction: MessageAction<GossipMessage>,
+    stateAction: MessageAction<NetState>,
     callbacks: MatchCallbacks,
   ) {
     this.room = room;
@@ -61,6 +63,7 @@ export class MatchSession {
     this.helloAction = helloAction;
     this.replAction = replAction;
     this.gossipAction = gossipAction;
+    this.stateAction = stateAction;
     this.callbacks = callbacks;
     this.hostValue = selfId;
 
@@ -95,6 +98,7 @@ export class MatchSession {
       room.makeAction<HelloMessage>('hello'),
       room.makeAction<ReplicationMessage>('repl' as never),
       room.makeAction<GossipMessage>('gossip' as never),
+      room.makeAction<NetState>('state'),
       callbacks,
     );
   }
@@ -121,6 +125,15 @@ export class MatchSession {
 
   assignSlot(peerId: string, playerId: number): void {
     void this.assignAction.send({ k: 'asgn', playerId }, { target: peerId });
+  }
+
+  /** Broadcast the authoritative world state (heartbeat + migration handoff). */
+  broadcastState(state: NetState): void {
+    void this.stateAction.send(state);
+  }
+
+  onState(handler: (peerId: string, state: NetState) => void): void {
+    this.stateAction.onMessage((data, context) => handler(context.peerId, data));
   }
 
   broadcastHello(hello: HelloMessage): void {

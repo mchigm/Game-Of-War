@@ -146,6 +146,9 @@ worker (sim.worker.ts)
 - **Lockstep mesh** (`lockstep.ts`, step 2): `LockstepMesh` runs a deterministic `World`
   from tick-sequenced inputs broadcast to all peers (no leader); idle peers get neutral
   input so they never block; `stateChecksum()` gives a quantized hash for resync detection.
+- **Transport wiring**: `session.ts` adds a `state` action (`broadcastState`/`onState`);
+  the host heartbeat-broadcasts its `WorldState` (via the worker `get-state`/`state`
+  reply), and a promoted host resumes it via `restore-state` (`World.deserialize`).
 - **Host/client wiring** (in `main.ts`): slot assignment (`nextSlot`), spectator `-1`,
   announce on peer join + every 10 s, `recordGlobalPickup` (signed `inc` CRDT op), host
   migration (MVP: re-init a fresh world + reassign slots). A host that loses the election

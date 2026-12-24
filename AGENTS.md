@@ -54,9 +54,10 @@ No linter/formatter, CI, or backend config exists. Do not add tooling that impli
   `deserializeState` — entities, scores, AI, RNG, tick), so migration no longer resets the
   world. Full lockstep mesh (step 2) is implemented in `src/net/lockstep.ts`
   (tick-sequenced broadcast inputs, neutral for idle peers, quantized state checksum).
-  The Trystero adapter that wires `ReplicatedHost`/`LockstepMesh` + input-broadcast into
-  `session.ts`/`main.ts` remains browser-only. The live two-browser test (Debug P2)
-  is still pending.
+  The Trystero adapter is wired: `session.ts` adds a `state` action (`broadcastState`/
+  `onState`), the host heartbeat-broadcasts its authoritative `WorldState` and a promoted
+  host resumes via the worker's `restore-state` (`World.deserialize`). The live two-browser
+  test (Debug P2) is still pending.
 
 ## P3 replication (implemented — transport-agnostic)
 

@@ -1,5 +1,6 @@
 import type { EntitySnapshot } from './types.ts';
 import type { MapJson } from './gowmap.ts';
+import type { WorldState } from './world.ts';
 
 /** Input from a player, expressed in view space (moveX strafe, moveZ forward). */
 export interface InputState {
@@ -23,10 +24,24 @@ export interface InputMessage {
   input: InputState;
 }
 
-export type WorkerIn = InitMessage | InputMessage;
+export interface GetStateMessage {
+  type: 'get-state';
+}
+
+export interface RestoreStateMessage {
+  type: 'restore-state';
+  state: WorldState;
+}
+
+export type WorkerIn = InitMessage | InputMessage | GetStateMessage | RestoreStateMessage;
 
 export interface ReadyMessage {
   type: 'ready';
+}
+
+export interface StateMessage {
+  type: 'state';
+  state: WorldState;
 }
 
 export interface SnapshotMessage {
@@ -39,4 +54,4 @@ export interface SnapshotMessage {
   entities: EntitySnapshot[];
 }
 
-export type WorkerOut = ReadyMessage | SnapshotMessage;
+export type WorkerOut = ReadyMessage | SnapshotMessage | StateMessage;
