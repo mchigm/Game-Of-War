@@ -51,7 +51,11 @@ worker (sim.worker.ts)
 - `src/sim/gen.ts`: deterministic map generator (`generateMap`) — integer-hash value noise
   (no `Math.sin/cos`) so a future Python port matches; emits a `MapDef`.
 - `mapToBytes`/`mapFromBytes` (`src/sim/map.ts`): compact deterministic binary form of a
-  `MapDef` (the `.gowmap` payload; the ZIP wrapper lands in a later phase).
+  `MapDef` (in-memory/worker transfer).
+- `.gowmap` container (`src/sim/gowmap.ts`): ZIP (via `fflate`) of `manifest.json` +
+  `map.json` + optional `generation.txt`; `packGowmap`/`unpackGowmap`/`validateGowmap`
+  (dims ≤ 32768², per-entry ≤ 0.5 GB). `pnpm map:pack <id>` packs `design/maps/<id>/`
+  → `public/maps/<id>.gowmap`.
 - Protocol (`protocol.ts`): `InitMessage { seed, playerCount? }`, `InputMessage { playerId, input }`,
   `SnapshotMessage { tick, score, scores, entities }`.
 - Gameplay constants come from `design/tuning.json` (shared with Pyxel — see 03).

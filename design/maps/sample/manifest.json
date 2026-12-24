@@ -1,0 +1,20 @@
+{
+  "format": "gowmap",
+  "version": 1,
+  "id": "sample",
+  "name": "Sample Arena",
+  "generation": {
+    "seed": 1337,
+    "width": 4,
+    "height": 4,
+    "waterLevel": 0.25,
+    "wallDensity": 0.5,
+    "coverDensity": 0.7,
+    "slices": 5
+  },
+  "packs": {
+    "modelpacks": [],
+    "resourcepacks": [],
+    "behaviorpacks": []
+  }
+}

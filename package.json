@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "assets": "node tools/assets.mjs",
+    "map:pack": "node tools/map-pack.mjs",
     "pyxel:edit": "conda run -n netinfantry-pyxel pyxel edit assets-src/pyxel/netinfantry.pyxres",
     "deploy": "wrangler pages deploy dist",
     "check:manual": "node tools/check-manual.mjs",
@@ -31,6 +32,7 @@
     "@babylonjs/core": "^9.40.0",
     "@babylonjs/loaders": "^9.40.0",
     "@babylonjs/serializers": "^9.40.0",
+    "fflate": "^0.8.4",
     "trystero": "^0.27.0"
   }
 }

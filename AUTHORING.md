@@ -75,3 +75,22 @@ pnpm assets    # models + Pyxel art/audio/stems (uses conda env netinfantry-pyxe
 ```
 
 The generated files are committed, so `pnpm build`/deploy never needs the conda env.
+
+## Maps (`.gowmap`)
+
+A map is authored as a folder under `design/maps/<id>/` with three files, then packed:
+
+| File | Purpose |
+|---|---|
+| `manifest.json` | `{ format: "gowmap", version: 1, id, name, generation: {…, slices}, packs: {…} }` |
+| `map.json` | the map grid — `{ id, name, width, height, cellSize, seed, tiles: "<hex chars>", spawns }` |
+| `generation.txt` | (optional) human-readable generation settings |
+
+- `tiles` is a compact hex string, row-major, one char per cell; tile ids `0` floor,
+  `1` wall, `2` cover, `3` water (0–f reserved for future tile kinds).
+- `spawns` holds world-space `[x, z]` start points: `players` (indexed by slot), `enemies`, `items`.
+- `pnpm map:pack <id>` validates and zips the folder to `public/maps/<id>.gowmap`
+  (runtime reads it via `src/sim/gowmap.ts`). Dimensions are capped at 32768²; each
+  entry must stay ≤ 0.5 GB.
+
+Full plan: `docs/plans/full-game-map.md`.

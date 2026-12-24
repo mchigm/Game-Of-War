@@ -1,0 +1,7 @@
+seed 1337
+width 4
+height 4
+water 0.25
+wall 0.5
+cover 0.7
+slices 5

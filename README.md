@@ -31,6 +31,7 @@ pnpm typecheck    # tsc --noEmit
 pnpm test         # vitest run (all tests)
 pnpm build        # typecheck + production build → dist/
 pnpm assets       # regenerate placeholder models + Pyxel chiptune WAVs
+pnpm map:pack     # pack design/maps/<id>/ → public/maps/<id>.gowmap
 pnpm pyxel:edit   # open the Pyxel pixel-art/chiptune editor on the repo resource
 pnpm deploy       # Cloudflare Pages alternative (wrangler pages deploy dist, needs a Cloudflare account)
 ```

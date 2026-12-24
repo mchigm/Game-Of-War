@@ -1,0 +1,14 @@
+{
+  "id": "sample",
+  "name": "Sample Arena",
+  "width": 4,
+  "height": 4,
+  "cellSize": 1,
+  "seed": 1337,
+  "tiles": "1111100110011111",
+  "spawns": {
+    "players": [[-0.5, -0.5]],
+    "enemies": [],
+    "items": []
+  }
+}
