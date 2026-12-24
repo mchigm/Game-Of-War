@@ -15,25 +15,19 @@ import {
 // Side-effect import: registers the file loaders (incl. glTF).
 import '@babylonjs/loaders';
 import { WebGPUEngine } from '@babylonjs/core/Engines/webgpuEngine';
+import { MODEL_ASSETS, MODEL_BASE_URL } from '../assets/manifest.ts';
 import type { Renderer, RenderEntity, RenderFrame } from './renderer.ts';
-
-/** Model file per entity kind (loaded from /assets/models/<kind>.gltf). */
-const MODEL_FILES: Record<string, string> = {
-  player: 'player.gltf',
-  enemy: 'enemy.gltf',
-  item: 'item.gltf',
-};
 
 interface EntityNode {
   root: TransformNode;
-  box: TransformNode; // placeholder, replaced once the model loads
+  box: TransformNode; // placeholder, hidden once the model loads
 }
 
 /**
  * Babylon.js renderer (WebGPU engine with WebGL2 fallback). Reuses the shared
  * `Renderer` interface so `main.ts` keeps driving its own rAF loop and snapshot
  * interpolation; this layer only positions/rotates/scales one node per entity
- * and renders a frame.
+ * and renders a frame. Models come from `MODEL_ASSETS` (see manifest).
  */
 export async function createBabylonRenderer(canvas: HTMLCanvasElement): Promise<Renderer> {
   let engine: AbstractEngine;
@@ -66,15 +60,18 @@ export async function createBabylonRenderer(canvas: HTMLCanvasElement): Promise<
 
   // Load the entity models (non-fatal: boxes remain as placeholders).
   const modelRoots = new Map<string, TransformNode>();
-  for (const [kind, file] of Object.entries(MODEL_FILES)) {
+  for (const [kind, asset] of Object.entries(MODEL_ASSETS)) {
     try {
-      const result = await SceneLoader.ImportMeshAsync('', '/assets/models/', file, scene);
+      const result = await SceneLoader.ImportMeshAsync('', MODEL_BASE_URL + '/', asset.file, scene);
       const root = new TransformNode(`${kind}-root`, scene);
       for (const mesh of result.meshes) mesh.setParent(root);
-      root.setEnabled(true);
+      for (const group of result.animationGroups) {
+        group.loopAnimation = true;
+        group.play(true);
+      }
       modelRoots.set(kind, root);
     } catch (err) {
-      console.warn(`model ${file} not loaded, using box placeholder:`, err);
+      console.warn(`model ${asset.file} not loaded, using box placeholder:`, err);
     }
   }
 
@@ -127,7 +124,10 @@ export async function createBabylonRenderer(canvas: HTMLCanvasElement): Promise<
       // animation, which arrives with authored glTF animations in M2.
       elapsed += engine.getDeltaTime() / 1000;
       const player = entities.get(0);
-      if (player) player.root.position.y = (frame.entities.find((e) => e.id === 0)?.pos[1] ?? 0) + Math.abs(Math.sin(elapsed * 4)) * 0.15;
+      if (player) {
+        const baseY = frame.entities.find((e) => e.id === 0)?.pos[1] ?? 0;
+        player.root.position.y = baseY + Math.abs(Math.sin(elapsed * 4)) * 0.15;
+      }
 
       scene.render();
     },

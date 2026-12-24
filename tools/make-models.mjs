@@ -84,15 +84,15 @@ const player = buildGltf({
   materials: [mat([0.3, 0.8, 0.4], 'body'), mat([0.2, 0.6, 0.3], 'head')],
 });
 
-// Enemy: single taller red cube.
+// Enemy: single red cube (authored at natural size; world scale comes from the engine).
 const enemy = buildGltf({
-  nodes: [{ name: 'root', mesh: 0, scale: [1, 1.4, 1] }],
+  nodes: [{ name: 'root', mesh: 0 }],
   materials: [mat([0.85, 0.3, 0.3], 'enemy')],
 });
 
-// Item: single small yellow cube.
+// Item: single small yellow cube (engine scales it down).
 const item = buildGltf({
-  nodes: [{ name: 'root', mesh: 0, scale: [0.35, 0.35, 0.35] }],
+  nodes: [{ name: 'root', mesh: 0 }],
   materials: [mat([0.9, 0.8, 0.2], 'item')],
 });
 

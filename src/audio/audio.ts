@@ -10,8 +10,15 @@ export class AudioManager {
   private buffers = new Map<string, AudioBuffer>();
   private volume = 1;
   private muted = false;
+  /** name → file (relative to baseUrl), e.g. `{ music: 'music.ogg' }`. */
+  private files: Record<string, string> = {};
 
   constructor(private readonly baseUrl = '/assets/audio') {}
+
+  /** Wire the audio file registry (from the asset manifest). */
+  setFiles(files: Record<string, string>): void {
+    this.files = files;
+  }
 
   get isUnlocked(): boolean {
     return this.ctx !== null;
@@ -32,8 +39,9 @@ export class AudioManager {
 
   private async load(name: string): Promise<void> {
     if (!this.ctx || this.buffers.has(name)) return;
-    const response = await fetch(`${this.baseUrl}/${name}.wav`);
-    if (!response.ok) throw new Error(`audio: ${name}.wav not found (${response.status})`);
+    const file = this.files[name] ?? `${name}.wav`;
+    const response = await fetch(`${this.baseUrl}/${file}`);
+    if (!response.ok) throw new Error(`audio: ${file} not found (${response.status})`);
     const bytes = await response.arrayBuffer();
     this.buffers.set(name, await this.ctx.decodeAudioData(bytes));
   }

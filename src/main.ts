@@ -14,6 +14,7 @@ import type { NetSnapshot } from "./net/messages.ts";
 import { createPeerBindings, type PeerBindings } from "./net/bindings.ts";
 import { WorldGossip } from "./world/gossip.ts";
 import { audio } from "./audio/audio.ts";
+import { AUDIO_ASSETS } from "./assets/manifest.ts";
 import { createOp } from "./world/crdt.ts";
 import { importPublicKey, signPayload } from "./storage/identity.ts";
 import { createNetworkMonitor, createReplicationGuard } from "./net/network.ts";
@@ -482,6 +483,7 @@ async function start(): Promise<void> {
   setInterval(() => void updateStorageStatus(), 5000);
 
   // Audio: unlock on first user gesture, then start music. Telemetry-free.
+  audio.setFiles(Object.fromEntries(Object.entries(AUDIO_ASSETS).map(([name, asset]) => [name, asset.file])));
   const unlockAudio = (): void => {
     void audio.unlock().then(() => {
       void audio.playMusic("music");
