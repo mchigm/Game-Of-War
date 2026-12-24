@@ -58,7 +58,7 @@ remains available as an alternative via `pnpm deploy`.
 | Host a 5v5 room | open `#host`, share the code shown in the HUD |
 | Join a room | open `#join=CODE` (or press the Join button) |
 
-Controls: **WASD/arrows** move, **mouse** (click to lock) look, **V** camera toggle, **Shift** sprint, **I** diagnostics, **M** mute, **Q**-equivalent quit.
+Controls: **WASD** move, **arrows** look, **V** camera toggle, **Shift** sprint, **E+arrows** lean, **Q** draw/holster item, **Tab** cycle item slot, **LMB** use item, **Space** special item, **I** menu, **M** mute.
 
 ## Architecture
 

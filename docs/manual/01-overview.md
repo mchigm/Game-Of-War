@@ -48,7 +48,7 @@ src/            TypeScript app (see 02-architecture)
   workers/        sim Web Worker shell
   render/         Renderer interface + Babylon scene + camera
   audio/          Web Audio manager
-  input/          keyboard-only (WASD move, arrows look, E+←/→ lean)
+  input.ts        keyboard + fixed LMB use (WASD move, arrows look, E+lean, Q/Tab/Space item controls)
   menu/           integrated menu (IM): I pauses + tab/function pane
   storage/        identity, signed logs, IndexedDB/OPFS, backups, sync
   net/            Trystero session, election, replication, bindings

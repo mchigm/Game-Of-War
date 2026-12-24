@@ -28,6 +28,8 @@ import type { Renderer, RenderEntity, RenderFrame } from './renderer.ts';
 interface EntityNode {
   root: TransformNode;
   box: TransformNode; // placeholder, hidden once the model loads
+  held?: TransformNode | null;
+  heldKey?: string;
 }
 
 /** Ground is split into 16×16-cell chunks (streaming/LOD can cull these later). */
@@ -100,6 +102,32 @@ export async function createBabylonRenderer(canvas: HTMLCanvasElement): Promise<
   }
 
   const entities = new Map<number, EntityNode>();
+
+  /** Attach/detach the drawn item at the entity's hand anchor (placeholder scaling). */
+  function setHeld(node: EntityNode, id: number, held: RenderEntity['held']): void {
+    const key = held ? `${held.model}|${held.anchor.join(',')}` : '';
+    if (node.heldKey === key) return;
+    node.held?.dispose();
+    node.held = null;
+    node.heldKey = key;
+    if (!held) return;
+    const holder = new TransformNode(`held-${id}`, scene);
+    holder.parent = node.root;
+    holder.position.set(held.anchor[0], held.anchor[1], held.anchor[2]);
+    const model = modelRoots.get(held.model);
+    if (model) {
+      const clone = model.clone(`${held.model}-held-${id}`, null) as TransformNode;
+      clone.parent = holder;
+      clone.scaling.scaleInPlace(0.3);
+    } else {
+      const box = MeshBuilder.CreateBox(`held-box-${id}`, { size: 0.18 }, scene);
+      box.parent = holder;
+      const mat = new StandardMaterial(`held-mat-${id}`, scene);
+      mat.diffuseColor = new Color3(0.9, 0.8, 0.2);
+      box.material = mat;
+    }
+    node.held = holder;
+  }
 
   function ensureEntity(id: number, e: RenderEntity): EntityNode {
     let node = entities.get(id);
@@ -270,6 +298,7 @@ export async function createBabylonRenderer(canvas: HTMLCanvasElement): Promise<
         node.root.position.set(e.pos[0], e.pos[1], e.pos[2]);
         node.root.rotation.y = e.yaw;
         node.root.scaling.setAll(e.scale);
+        setHeld(node, e.id, e.held ?? null);
       }
 
       // Dispose nodes for entities that left the frame (e.g. picked-up items,

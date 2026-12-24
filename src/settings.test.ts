@@ -4,6 +4,7 @@ import {
   DEFAULT_CONTROL_SETTINGS,
   DEFAULT_DEBUG_SETTINGS,
   DEFAULT_IM_SETTINGS,
+  DEFAULT_ITEM_SETTINGS,
   DEFAULT_KEYBINDINGS,
   DEFAULT_MOVEMENT_SETTINGS,
   DEFAULT_VIEW_SETTINGS,
@@ -11,12 +12,14 @@ import {
   loadControlSettings,
   loadDebugSettings,
   loadImSettings,
+  loadItemSettings,
   loadKeybindings,
   loadMovementSettings,
   loadViewSettings,
   sanitizeControlSettings,
   sanitizeDebugSettings,
   sanitizeImSettings,
+  sanitizeItemSettings,
   sanitizeKeybindings,
   sanitizeMovementSettings,
   sanitizeViewSettings,
@@ -69,6 +72,7 @@ describe('keybindings + IM settings', () => {
       forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'ShiftLeft',
       lookUp: 'ArrowUp', lookDown: 'ArrowDown', lookLeft: 'ArrowLeft', lookRight: 'ArrowRight',
       lean: 'KeyE', camera: 'KeyV',
+      itemDraw: 'KeyQ', itemCycle: 'Tab', itemSpecial: 'Space',
     });
     expect(DEFAULT_IM_SETTINGS.defaultTab).toBe('home');
   });
@@ -99,6 +103,28 @@ describe('keybindings + IM settings', () => {
     expect(keyLabel('ArrowUp')).toBe('↑');
     expect(keyLabel('ShiftLeft')).toBe('Shift');
     expect(keyLabel('Space')).toBe('Space');
+  });
+});
+
+describe('item settings', () => {
+  it('defaults to holstering after the special', () => {
+    expect(DEFAULT_ITEM_SETTINGS.afterSpecial).toBe('holster');
+  });
+
+  it('sanitizes unknown after-special values to holster', () => {
+    expect(sanitizeItemSettings({ afterSpecial: 'restore' }).afterSpecial).toBe('restore');
+    expect(sanitizeItemSettings({ afterSpecial: 'bogus' }).afterSpecial).toBe('holster');
+    expect(sanitizeItemSettings(null).afterSpecial).toBe('holster');
+  });
+
+  it('loads defaults when storage is broken, values when valid', () => {
+    const broken = { getItem: () => { throw new Error('denied'); }, setItem: () => undefined } as unknown as Storage;
+    expect(loadItemSettings(broken).afterSpecial).toBe('holster');
+    const valid = {
+      getItem: () => JSON.stringify({ afterSpecial: 'restore' }),
+      setItem: () => undefined,
+    } as unknown as Storage;
+    expect(loadItemSettings(valid).afterSpecial).toBe('restore');
   });
 });
 

@@ -158,11 +158,18 @@ export interface Keybindings {
   lookRight: string;
   lean: string;
   camera: string;
+  /** Inventory: draw / holster the selected item (Q). */
+  itemDraw: string;
+  /** Inventory: cycle primary ↔ secondary (Tab). */
+  itemCycle: string;
+  /** Inventory: auto-draw + use the special when eligible (Space). LMB use is fixed. */
+  itemSpecial: string;
 }
 
 export const KEYBIND_ACTIONS = [
   'forward', 'back', 'left', 'right', 'sprint',
   'lookUp', 'lookDown', 'lookLeft', 'lookRight', 'lean', 'camera',
+  'itemDraw', 'itemCycle', 'itemSpecial',
 ] as const;
 
 export const DEFAULT_KEYBINDINGS: Keybindings = {
@@ -177,6 +184,9 @@ export const DEFAULT_KEYBINDINGS: Keybindings = {
   lookRight: 'ArrowRight',
   lean: 'KeyE',
   camera: 'KeyV',
+  itemDraw: 'KeyQ',
+  itemCycle: 'Tab',
+  itemSpecial: 'Space',
 };
 
 export function sanitizeKeybindings(raw: unknown): Keybindings {
@@ -204,6 +214,48 @@ export function loadKeybindings(storage: Storage = window.localStorage): Keybind
 export function saveKeybindings(bindings: Keybindings, storage: Storage = window.localStorage): void {
   try {
     storage.setItem(KEYBIND_STORAGE_KEY, JSON.stringify(bindings));
+  } catch {
+    // storage full/blocked — settings stay session-only
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Item settings — held-item behaviour preferences.
+//   afterSpecial: 'holster' (default) → stay holstered after using the special;
+//                 'restore' → re-draw the item that was drawn before it.
+// The Actions menu will be able to override this per tab in a future release.
+// ---------------------------------------------------------------------------
+
+export type AfterSpecialSetting = 'holster' | 'restore';
+
+export interface ItemSettings {
+  afterSpecial: AfterSpecialSetting;
+}
+
+export const DEFAULT_ITEM_SETTINGS: ItemSettings = { afterSpecial: 'holster' };
+
+export function sanitizeItemSettings(raw: unknown): ItemSettings {
+  const r = (raw ?? {}) as Partial<ItemSettings>;
+  return {
+    afterSpecial: r.afterSpecial === 'restore' ? 'restore' : 'holster',
+  };
+}
+
+const ITEM_STORAGE_KEY = 'netinfantry.itemSettings';
+
+export function loadItemSettings(storage: Storage = window.localStorage): ItemSettings {
+  try {
+    const raw = storage.getItem(ITEM_STORAGE_KEY);
+    if (raw) return sanitizeItemSettings(JSON.parse(raw) as unknown);
+  } catch {
+    // corrupted/blocked storage → defaults
+  }
+  return { ...DEFAULT_ITEM_SETTINGS };
+}
+
+export function saveItemSettings(settings: ItemSettings, storage: Storage = window.localStorage): void {
+  try {
+    storage.setItem(ITEM_STORAGE_KEY, JSON.stringify(settings));
   } catch {
     // storage full/blocked — settings stay session-only
   }

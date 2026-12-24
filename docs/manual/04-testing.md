@@ -5,7 +5,7 @@
 - **Vitest** in the **`node` environment** (no jsdom installed). Tests live next to code as
   `*.test.ts`; `vite.config.ts` sets `test.include = ['src/**/*.test.ts']`.
 - Commands: `pnpm test` (all), `pnpm vitest run <file>` (one), `pnpm test:watch`.
-- **57 tests across 20 files** (as of the current commit).
+- **184 tests across 38 files** (as of the current commit).
 
 ## What each test file proves
 
@@ -14,6 +14,7 @@
 | `core/rng.test.ts` | `mulberry32` determinism + range |
 | `sim/tick.test.ts` | fixed-step `TickClock` accumulation |
 | `sim/world.test.ts` | determinism, forward movement, pickup scoring, multi-player control |
+| `sim/items.test.ts` | item defs + bag rules (`too-big`/`too-heavy`/`full`), draw/holster state machine, Q toggle + Tab cycle (holster→draw swap), LMB hold/cancel/use timing, Space special gating + heal/consume, after-special holster vs restore, per-player isolation, mid-draw `WorldState` round-trip, lockstep checksum sensitivity |
 | `render/math.test.ts` | matrices project the cube into clip space; cube vertex count |
 | `net/config.test.ts` | STUN always present, TURN only when configured |
 | `net/election.test.ts` | host = smallest peer id (deterministic, order-independent) |

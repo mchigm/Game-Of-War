@@ -61,8 +61,9 @@ Human-facing deep reference for the **current state** of the project
 | Commit | `git add -A && git commit -m "…"` |
 
 In-game keys: **WASD** move · **arrows** look (↑ look up, ↓ look down, ← look left, → look right) ·
-**E+←/→** lean · **Shift** sprint · **V** camera toggle · **I** menu (pauses; **Esc** closes) ·
-**F1** diagnostics · **M** mute · **Q** quit.
+**E+←/→** lean · **Shift** sprint · **V** camera toggle · **Q** draw/holster item · **Tab** cycle item slot ·
+**LMB** use item · **Space** use special · **I** menu (game keeps running; **Esc** closes) ·
+**F1** diagnostics · **M** mute.
 
 ## Keeping the manual fresh
 

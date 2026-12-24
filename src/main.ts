@@ -10,6 +10,8 @@ import type { EntityKind } from "./sim/types.ts";
 import { flatMap, type MapDef } from "./sim/map.ts";
 import { mapToJson, unpackGowmap } from "./sim/gowmap.ts";
 import type { InputState, SnapshotMessage, WorkerOut } from "./sim/protocol.ts";
+import type { HeldSummary } from "./sim/items.ts";
+import { DEFAULT_LOADOUT, itemDef } from "./sim/items.ts";
 import { TICK_MS } from "./sim/tick.ts";
 import { bindInput } from "./input.ts";
 import type { MoveState } from "./input.ts";
@@ -25,6 +27,7 @@ import {
   DEFAULT_CONTROL_SETTINGS,
   DEFAULT_DEBUG_SETTINGS,
   DEFAULT_IM_SETTINGS,
+  DEFAULT_ITEM_SETTINGS,
   DEFAULT_KEYBINDINGS,
   DEFAULT_MOVEMENT_SETTINGS,
   DEFAULT_VIEW_SETTINGS,
@@ -32,12 +35,14 @@ import {
   loadControlSettings,
   loadDebugSettings,
   loadImSettings,
+  loadItemSettings,
   loadKeybindings,
   loadMovementSettings,
   loadViewSettings,
   saveControlSettings,
   saveDebugSettings,
   saveImSettings,
+  saveItemSettings,
   saveKeybindings,
   saveMovementSettings,
   saveViewSettings,
@@ -63,6 +68,7 @@ const exitBtn = document.querySelector<HTMLButtonElement>("#exit");
 const musicFile = document.querySelector<HTMLInputElement>("#music-file");
 const diagEl = document.querySelector<HTMLDivElement>("#diag");
 const minimapEl = document.querySelector<HTMLCanvasElement>("#minimap");
+const hotbarEl = document.querySelector<HTMLDivElement>("#hotbar");
 if (
   !stageEl ||
   !hudEl ||
@@ -73,7 +79,8 @@ if (
   !exitBtn ||
   !musicFile ||
   !diagEl ||
-  !minimapEl
+  !minimapEl ||
+  !hotbarEl
 ) {
   throw new Error("Missing #stage, #hud, or UI elements");
 }
@@ -87,6 +94,7 @@ const exitButton: HTMLButtonElement = exitBtn;
 const musicInput: HTMLInputElement = musicFile;
 const diagBox: HTMLDivElement = diagEl;
 const minimapCanvas: HTMLCanvasElement = minimapEl;
+const hotbar: HTMLDivElement = hotbarEl;
 
 const COLOR: Record<EntityKind, [number, number, number]> = {
   player: [0.3, 0.8, 0.4],
@@ -109,6 +117,8 @@ const controlSettings = loadControlSettings();
 const keybindings = loadKeybindings();
 /** Debug toggles (e.g. show collision boxes). */
 const debugSettings = loadDebugSettings();
+/** Item preferences (after-special behaviour), persisted in localStorage. */
+const itemSettings = loadItemSettings();
 
 /**
  * Apply movement settings to raw key input: per-key speed factors (keyed on
@@ -220,6 +230,7 @@ function toNetSnapshot(msg: SnapshotMessage): NetSnapshot {
     score: msg.score,
     scores: msg.scores,
     entities: msg.entities,
+    held: msg.held,
   };
 }
 
@@ -230,7 +241,14 @@ function fromNetSnapshot(snap: NetSnapshot): SnapshotMessage {
     score: snap.score,
     scores: snap.scores,
     entities: snap.entities,
+    held: snap.held ?? [],
   };
+}
+
+/** Held-item summary for the local player from the latest snapshot. */
+function selfHeld(): HeldSummary | undefined {
+  const id = selfId();
+  return curr?.held.find((h) => h.playerId === id);
 }
 
 worker.addEventListener("message", (event: MessageEvent<WorkerOut>) => {
@@ -258,6 +276,8 @@ const input = bindInput({
   },
   getKeymap: () => keybindings,
   getControlPrefs: () => controlSettings,
+  isMenuOpen: () => isImOpen(),
+  useTarget: stage,
 });
 
 /** Quit the game: stop the loop, worker, session and audio; show the quit screen. */
@@ -283,9 +303,10 @@ function selfId(): number {
 
 function buildEntities(now: number): RenderEntity[] {
   if (!curr) return [];
+  const snap = curr;
   const elapsed = currAt - prevAt;
   const alpha = elapsed > 0 ? clamp((now - prevAt) / elapsed, 0, 1) : 1;
-  return curr.entities.map((e) => {
+  return snap.entities.map((e) => {
     const before = prev?.entities.find((p) => p.id === e.id);
     const x = lerp(before?.x ?? e.x, e.x, alpha);
     const y = lerp(before?.y ?? e.y, e.y, alpha);
@@ -296,6 +317,15 @@ function buildEntities(now: number): RenderEntity[] {
           ? SELF_COLOR
           : OTHER_PLAYER_COLOR
         : COLOR[e.kind];
+    // Drawn item: attach its model at the hand anchor while held (not holstered).
+    let held: RenderEntity["held"];
+    if (e.kind === "player") {
+      const h = snap.held.find((s) => s.playerId === e.id);
+      const def = h?.defId ? itemDef(h.defId) : undefined;
+      if (h && def && h.phase !== "holstered") {
+        held = { model: "item", anchor: [def.anchor.x, def.anchor.y, def.anchor.z] };
+      }
+    }
     return {
       id: e.id,
       pos: [x, y, z] as [number, number, number],
@@ -303,6 +333,7 @@ function buildEntities(now: number): RenderEntity[] {
       scale: SCALE[e.kind],
       color,
       model: e.kind,
+      held,
     };
   });
 }
@@ -324,7 +355,53 @@ function updateHud(): void {
     `${keyLabel(keybindings.forward)}${keyLabel(keybindings.back)}${keyLabel(keybindings.left)}${keyLabel(keybindings.right)} move · ` +
     `${keyLabel(keybindings.lookLeft)}${keyLabel(keybindings.lookRight)}${keyLabel(keybindings.lookUp)}${keyLabel(keybindings.lookDown)} look · ` +
     `${keyLabel(keybindings.lean)}+${keyLabel(keybindings.lookLeft)}${keyLabel(keybindings.lookRight)}${keyLabel(keybindings.lookUp)}${keyLabel(keybindings.lookDown)} lean · ` +
-    `${keyLabel(keybindings.sprint)} sprint · ${keyLabel(keybindings.camera)} camera · M mute`;
+    `${keyLabel(keybindings.sprint)} sprint · ${keyLabel(keybindings.camera)} camera · ` +
+    `${keyLabel(keybindings.itemDraw)} draw · ${keyLabel(keybindings.itemCycle)} cycle · LMB use · ` +
+    `${keyLabel(keybindings.itemSpecial)} special · M mute`;
+}
+
+const SLOT_LABEL: Record<"primary" | "secondary" | "special", string> = {
+  primary: "Primary",
+  secondary: "Secondary",
+  special: "Special",
+};
+
+/** Bottom hotbar: three slots (primary / secondary / special) + held state + Space prompt. */
+function updateHotbar(): void {
+  const h = selfHeld();
+  if (!h) {
+    hotbar.textContent = "";
+    return;
+  }
+  const key = `${h.selected}|${h.drawn}|${h.phase}|${h.phaseTicks}|${h.defId}|${h.slots.primary}|${h.slots.secondary}|${h.slots.special}|${h.specialEligible}`;
+  if (hotbar.dataset.key === key) return;
+  hotbar.dataset.key = key;
+  hotbar.textContent = "";
+  for (const slot of ["primary", "secondary", "special"] as const) {
+    const cell = document.createElement("span");
+    cell.className = "slot";
+    if (slot === h.selected) cell.classList.add("selected");
+    if (slot === h.drawn) cell.classList.add("drawn");
+    const def = h.slots[slot] ? itemDef(h.slots[slot]!) : undefined;
+    cell.textContent = `${SLOT_LABEL[slot]}: ${def ? def.name : "—"}`;
+    hotbar.appendChild(cell);
+  }
+  const status = document.createElement("span");
+  status.className = "status";
+  status.textContent =
+    h.phase === "holstered"
+      ? "holstered"
+      : h.phase === "ready"
+        ? "ready"
+        : `${h.phase} (${h.phaseTicks})`;
+  hotbar.appendChild(status);
+  if (h.specialEligible) {
+    const prompt = document.createElement("span");
+    prompt.className = "prompt";
+    const specialDef = h.slots.special ? itemDef(h.slots.special) : undefined;
+    prompt.textContent = `${keyLabel(keybindings.itemSpecial)}: use ${specialDef?.name ?? "special"}`;
+    hotbar.appendChild(prompt);
+  }
 }
 
 function drawMinimap(): void {
@@ -433,6 +510,8 @@ function postInit(playerCount?: number, enemyCount?: number, itemCount?: number)
     playerCount,
     enemyCount,
     itemCount,
+    loadout: { ...DEFAULT_LOADOUT },
+    afterSpecial: itemSettings.afterSpecial,
     map: mapToJson(worldMap),
   });
 }
@@ -701,11 +780,19 @@ function frame(now: number): void {
   if (now - lastSent >= TICK_MS) {
     lastSent = now;
     const m = applyMovementSettings(input.move());
+    // Item controls are held levels; input.items() returns all-false while the
+    // IM is open, so the sim suspends them but movement keeps flowing.
+    const it = input.items();
     const state: InputState = {
       moveX: m.x,
       moveZ: m.z,
       yaw: headLook.bodyYaw, // movement is relative to the BODY, not the head
       sprint: m.sprint,
+      draw: it.draw,
+      cycle: it.cycle,
+      use: it.use,
+      special: it.special,
+      afterSpecial: itemSettings.afterSpecial,
     };
     if (mode === "host" || mode === "local") {
       worker.postMessage({ type: "input", playerId: 0, input: state });
@@ -740,6 +827,7 @@ function frame(now: number): void {
     });
   }
   updateHud();
+  updateHotbar();
   drawMinimap();
   requestAnimationFrame(frame);
 }
@@ -1005,6 +1093,9 @@ async function start(): Promise<void> {
         ['lookRight', 'Look right'],
         ['lean', 'Lean'],
         ['camera', 'Camera toggle'],
+        ['itemDraw', 'Draw / holster item'],
+        ['itemCycle', 'Cycle item slot'],
+        ['itemSpecial', 'Use special item'],
       ];
       for (const [action, label] of KEYBIND_ROWS) {
         const row = document.createElement("label");
@@ -1057,6 +1148,36 @@ async function start(): Promise<void> {
       });
       menuRow.append(menuName, tabSelect);
       menuSec.appendChild(menuRow);
+
+      // --- Items ---
+      const itemSec = addSection("items", "Items");
+      const afterRow = document.createElement("label");
+      afterRow.style.cssText =
+        "display:flex;gap:8px;align-items:center;color:#dfe6ee;font:12px system-ui,sans-serif;";
+      const afterName = document.createElement("span");
+      afterName.style.width = "110px";
+      afterName.textContent = "After special";
+      const afterSelect = document.createElement("select");
+      for (const [value, text] of [
+        ["holster", "Holster (default)"],
+        ["restore", "Return to previous item"],
+      ] as const) {
+        const opt = document.createElement("option");
+        opt.value = value;
+        opt.textContent = text;
+        afterSelect.appendChild(opt);
+      }
+      afterSelect.value = itemSettings.afterSpecial;
+      afterSelect.addEventListener("change", () => {
+        itemSettings.afterSpecial = afterSelect.value === "restore" ? "restore" : "holster";
+        saveItemSettings(itemSettings);
+      });
+      afterRow.append(afterName, afterSelect);
+      itemSec.appendChild(afterRow);
+      const itemHint = document.createElement("p");
+      itemHint.textContent =
+        "LMB is fixed to use. The Actions menu will be able to override this per tab (future feature).";
+      itemSec.appendChild(itemHint);
 
       // --- Audio ---
       const audioSec = addSection("audio", "Audio");
@@ -1135,16 +1256,18 @@ async function start(): Promise<void> {
         debugSettings.showCollision = DEFAULT_DEBUG_SETTINGS.showCollision;
         controlSettings.doubleTapWindowMs = DEFAULT_CONTROL_SETTINGS.doubleTapWindowMs;
         controlSettings.tiptoeSpeed = DEFAULT_CONTROL_SETTINGS.tiptoeSpeed;
+        itemSettings.afterSpecial = DEFAULT_ITEM_SETTINGS.afterSpecial;
         saveViewSettings(viewSettings);
         saveMovementSettings(movementSettings);
         saveKeybindings(keybindings);
         saveImSettings(DEFAULT_IM_SETTINGS);
         saveDebugSettings(debugSettings);
         saveControlSettings(controlSettings);
+        saveItemSettings(itemSettings);
         refreshIm(); // rebuild the Settings UI (and tabs) with the defaults
       });
       const resetHint = document.createElement("p");
-      resetHint.textContent = "Restores view, movement, keybinds, menu, debug and control settings.";
+      resetHint.textContent = "Restores view, movement, keybinds, menu, items, debug and control settings.";
       resetSec.append(resetBtn, resetHint);
 
       refreshDisplays();
