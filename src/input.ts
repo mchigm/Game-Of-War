@@ -4,6 +4,8 @@ export interface MoveState {
   x: number;
   z: number;
   sprint: boolean;
+  /** True while double-tap-S tip-walking backwards (slow sneak). */
+  tiptoe: boolean;
 }
 
 export interface ViewState {
@@ -24,25 +26,52 @@ export interface ViewState {
  * Left/Right lean sideways, Up leans up (look over), Down leans down (focus
  * ground). `V` toggles the 1st/3rd-person camera.
  *
+ * Double-tap gestures (window from Settings → Controls): double-tap forward
+ * auto-sprints while held; double-tap back tip-walks backwards while held.
+ *
  * All keys are looked up live through `getKeymap()` (rebindable in Settings →
  * Keybinds); rebinding takes effect immediately.
  */
-export function bindInput(opts: { onToggle(): void; getKeymap(): Keybindings }): {
+export function bindInput(opts: {
+  onToggle(): void;
+  getKeymap(): Keybindings;
+  getControlPrefs(): { doubleTapWindowMs: number };
+}): {
   move(): MoveState;
   view(): ViewState;
   dispose(): void;
 } {
   const keys = new Map<string, number>();
+  let lastTap: { code: string; at: number } | null = null;
+  let autoSprint = false;
+  let tiptoeArmed = false;
 
   const down = (e: KeyboardEvent): void => {
     if (e.code === opts.getKeymap().camera && !e.repeat) opts.onToggle();
-    if (!e.repeat) keys.set(e.code, 1);
+    if (!e.repeat) {
+      keys.set(e.code, 1);
+      // Double-tap detection on the forward/back keys.
+      const km = opts.getKeymap();
+      if (e.code === km.forward || e.code === km.back) {
+        const now = performance.now();
+        if (lastTap && lastTap.code === e.code && now - lastTap.at <= opts.getControlPrefs().doubleTapWindowMs) {
+          if (e.code === km.forward) autoSprint = true;
+          else tiptoeArmed = true;
+          lastTap = null;
+        } else {
+          lastTap = { code: e.code, at: now };
+        }
+      }
+    }
   };
   const up = (e: KeyboardEvent): void => {
     keys.delete(e.code);
   };
   const onBlur = (): void => {
     keys.clear();
+    lastTap = null;
+    autoSprint = false;
+    tiptoeArmed = false;
   };
   window.addEventListener('keydown', down);
   window.addEventListener('keyup', up);
@@ -58,10 +87,16 @@ export function bindInput(opts: { onToggle(): void; getKeymap(): Keybindings }):
     const x = (held(km.left) ? 1 : 0) - (held(km.right) ? 1 : 0);
     const z = (held(km.forward) ? 1 : 0) - (held(km.back) ? 1 : 0);
     // Either shift works when the sprint key is a shift; otherwise the bound key.
-    const sprint = held(km.sprint) ||
+    const shiftSprint = held(km.sprint) ||
       (km.sprint.startsWith('Shift') && (held('ShiftLeft') || held('ShiftRight')));
+    // Double-tap W arms auto-sprint; it only applies while W stays held.
+    if (!held(km.forward)) autoSprint = false;
+    const sprint = shiftSprint || autoSprint;
+    // Double-tap S arms tip-walking; it only applies while S stays held.
+    if (!held(km.back)) tiptoeArmed = false;
+    const tiptoe = tiptoeArmed && z < 0;
 
-    return { x, z, sprint };
+    return { x, z, sprint, tiptoe };
   }
 
   function view(): ViewState {

@@ -22,17 +22,20 @@ import { audio } from "./audio/audio.ts";
 import { ASSET_FILES, AUDIO_ASSETS, MODEL_ASSETS } from "./assets/manifest.ts";
 import { closeIm, initIm, isImOpen, toggleIm, refreshIm, IM_TABS } from "./menu/im.ts";
 import {
+  DEFAULT_CONTROL_SETTINGS,
   DEFAULT_DEBUG_SETTINGS,
   DEFAULT_IM_SETTINGS,
   DEFAULT_KEYBINDINGS,
   DEFAULT_MOVEMENT_SETTINGS,
   DEFAULT_VIEW_SETTINGS,
   keyLabel,
+  loadControlSettings,
   loadDebugSettings,
   loadImSettings,
   loadKeybindings,
   loadMovementSettings,
   loadViewSettings,
+  saveControlSettings,
   saveDebugSettings,
   saveImSettings,
   saveKeybindings,
@@ -99,6 +102,8 @@ const VIEW_PITCH_RATE = 1.6;
 const viewSettings = loadViewSettings();
 /** Movement prefs (invert axes + per-key speed), persisted in localStorage. */
 const movementSettings = loadMovementSettings();
+/** Control prefs (double-tap gestures), persisted in localStorage. */
+const controlSettings = loadControlSettings();
 /** Keybindings (rebindable in Settings → Keybinds), read live by the input layer. */
 const keybindings = loadKeybindings();
 /** Debug toggles (e.g. show collision boxes). */
@@ -114,10 +119,14 @@ function applyMovementSettings(m: MoveState): MoveState {
   const zFactor = (m.z > 0 ? s.forward : s.back) * s.overall;
   // x > 0 = A (strafe left), x < 0 = D (strafe right) — matches the key labels.
   const xFactor = (m.x > 0 ? s.left : s.right) * s.overall;
+  let z = m.z * zFactor * (movementSettings.invertForwardBack ? -1 : 1);
+  // Double-tap S tip-walk: slow the backward movement to the configured factor.
+  if (m.tiptoe && z < 0) z *= controlSettings.tiptoeSpeed;
   return {
     x: m.x * xFactor * (movementSettings.invertStrafe ? -1 : 1),
-    z: m.z * zFactor * (movementSettings.invertForwardBack ? -1 : 1),
+    z,
     sprint: m.sprint,
+    tiptoe: m.tiptoe,
   };
 }
 
@@ -247,6 +256,7 @@ const input = bindInput({
     if (!mapFirstPersonOnly) camera.toggleMode();
   },
   getKeymap: () => keybindings,
+  getControlPrefs: () => controlSettings,
 });
 
 /** Quit the game: stop the loop, worker, session and audio; show the quit screen. */
@@ -880,6 +890,9 @@ async function start(): Promise<void> {
         initial: number,
         onChange: (v: number) => void,
         text: () => string,
+        min = SENSITIVITY_MIN,
+        max = SENSITIVITY_MAX,
+        step = 0.05,
       ): void => {
         const row = document.createElement("label");
         row.style.cssText =
@@ -889,9 +902,9 @@ async function start(): Promise<void> {
         name.textContent = label;
         const input = document.createElement("input");
         input.type = "range";
-        input.min = String(SENSITIVITY_MIN);
-        input.max = String(SENSITIVITY_MAX);
-        input.step = "0.05";
+        input.min = String(min);
+        input.max = String(max);
+        input.step = String(step);
         input.value = String(initial);
         input.style.flex = "1";
         const value = document.createElement("span");
@@ -959,6 +972,15 @@ async function start(): Promise<void> {
         msens.right = v;
         saveMovementSettings(movementSettings);
       }, () => `${(msens.overall * msens.right).toFixed(2)}×`);
+      // Double-tap gestures: 2×W sprints, 2×S tip-walks backwards.
+      slider(ctrlSec, "Double-tap window", controlSettings.doubleTapWindowMs, (v) => {
+        controlSettings.doubleTapWindowMs = v;
+        saveControlSettings(controlSettings);
+      }, () => `${controlSettings.doubleTapWindowMs.toFixed(0)} ms`, 100, 600, 10);
+      slider(ctrlSec, "Tip-walk speed ×", controlSettings.tiptoeSpeed, (v) => {
+        controlSettings.tiptoeSpeed = v;
+        saveControlSettings(controlSettings);
+      }, () => `${controlSettings.tiptoeSpeed.toFixed(2)}×`, 0.1, 1, 0.05);
 
       // --- Keybinds ---
       const kbSec = addSection("keybinds", "Keybinds");
@@ -1105,15 +1127,18 @@ async function start(): Promise<void> {
         Object.assign(movementSettings.sensitivity, DEFAULT_MOVEMENT_SETTINGS.sensitivity);
         Object.assign(keybindings, DEFAULT_KEYBINDINGS);
         debugSettings.showCollision = DEFAULT_DEBUG_SETTINGS.showCollision;
+        controlSettings.doubleTapWindowMs = DEFAULT_CONTROL_SETTINGS.doubleTapWindowMs;
+        controlSettings.tiptoeSpeed = DEFAULT_CONTROL_SETTINGS.tiptoeSpeed;
         saveViewSettings(viewSettings);
         saveMovementSettings(movementSettings);
         saveKeybindings(keybindings);
         saveImSettings(DEFAULT_IM_SETTINGS);
         saveDebugSettings(debugSettings);
+        saveControlSettings(controlSettings);
         refreshIm(); // rebuild the Settings UI (and tabs) with the defaults
       });
       const resetHint = document.createElement("p");
-      resetHint.textContent = "Restores view, movement, keybinds, menu and debug settings.";
+      resetHint.textContent = "Restores view, movement, keybinds, menu, debug and control settings.";
       resetSec.append(resetBtn, resetHint);
 
       refreshDisplays();
