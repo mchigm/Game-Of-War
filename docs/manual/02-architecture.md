@@ -55,7 +55,8 @@ worker (sim.worker.ts)
 - `.gowmap` container (`src/sim/gowmap.ts`): ZIP (via `fflate`) of `manifest.json` +
   `map.json` + optional `generation.txt`; `packGowmap`/`unpackGowmap`/`validateGowmap`
   (dims ≤ 32768², per-entry ≤ 0.5 GB). `pnpm map:pack <id>` packs `design/maps/<id>/`
-  → `public/maps/<id>.gowmap`.
+  → `assets-src/maps/<id>.gowmap` → synced to `public/maps/<id>.gowmap` by the asset
+  scanner.
 - **Demo map**: `design/maps/demo/` showcases every implemented map feature
   (`pnpm map:demo` regenerates + packs it; `?map=demo` plays it). Coverage is
   enforced by `src/sim/demo.test.ts` — new map features must be added to both the
@@ -105,6 +106,10 @@ worker (sim.worker.ts)
   (`VIEW_YAW_RATE` / `VIEW_PITCH_RATE` in `main.ts`); lean eases back to upright.
 - No mouse/pointer-lock: the mouse controls only the page UI.
 - Keys: WASD move, Shift sprint, `V` camera, `I` menu, `Esc` close menu, `F1` diagnostics, `M` mute.
+- **View settings** (`src/settings.ts`): invert options for left/right and up/down,
+  plus five sensitivity sliders (overall × turn-left × turn-right × look-up × look-down);
+  effective rate = base rad/s (yaw 2.4, pitch 1.6) × overall × direction, persisted in
+  localStorage (sanitized on load, no telemetry). Configured in the Settings tab → View.
 
 ## Integrated menu (IM) (`src/menu`)
 
@@ -118,7 +123,9 @@ worker (sim.worker.ts)
   (`ImTab.render` builds it lazily); tabs without one show a placeholder.
   **Settings** is the control hub, in sections: **Multiplayer** (Host/Join —
   close the menu and start the session, disabled once a session exists),
-  **Save** (Export save / Import save), **Audio** (Music picker) and
+  **Save** (Export save / Import save), **Audio** (Music picker), **View**
+  (invert left/right + up/down toggles and five sensitivity sliders — overall,
+  turn left, turn right, look up, look down — showing effective rad/s) and
   **Game** (Exit Game — tears the game down: worker terminated, session left,
   loop stopped, audio stopped, "Game closed" screen). There is no always-on
   top bar; everything lives behind `I`.

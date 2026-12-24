@@ -1,10 +1,10 @@
 // Asset folder scanner — the "drop-in contract" engine.
 //
-// `assets-src/{audio,models,ui}` is the single folder the game's assets live in.
-// This script:
-//   1. scans those folders,
-//   2. copies every file into `public/assets/{audio,models,ui}` (what the
-//      browser actually serves),
+// `assets-src/{audio,models,ui,maps}` is the single folder the game's assets
+// live in. This script:
+//   1. scans those folders (maps = packed `.gowmap` archives only),
+//   2. copies every file into `public/assets/{audio,models,ui}` and
+//      `public/maps/` (what the browser actually serves),
 //   3. regenerates `src/assets/manifest.generated.ts` (ASSET_FILES catalog +
 //      RESOLVED_ASSETS: BGM/SFX/model/ui files chosen by the name-priority
 //      rules below),
@@ -25,17 +25,23 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const SRC = join(root, 'assets-src');
-const PUBLIC = join(root, 'public', 'assets');
 const MANIFEST_OUT = join(root, 'src', 'assets', 'manifest.generated.ts');
 const SW_PATH = join(root, 'public', 'sw.js');
 
-const DIRS = ['audio', 'models', 'ui'];
+const DIRS = ['audio', 'models', 'ui', 'maps'];
+
+/** Public destination per source dir (maps serve from public/maps/, the rest from public/assets/). */
+const DEST = { audio: 'assets/audio', models: 'assets/models', ui: 'assets/ui', maps: 'maps' };
+
+/** Extensions to include per dir; undefined = everything (except dotfiles). */
+const EXT_FILTERS = { maps: '.gowmap' };
 
 function listFiles(dir) {
   const abs = join(SRC, dir);
   if (!existsSync(abs)) return [];
+  const ext = EXT_FILTERS[dir];
   return readdirSync(abs)
-    .filter((f) => !f.startsWith('.') && !f.endsWith('.DS_Store'))
+    .filter((f) => !f.startsWith('.') && !f.endsWith('.DS_Store') && (!ext || f.endsWith(ext)))
     .sort();
 }
 
@@ -68,7 +74,7 @@ function resolveAssets(files) {
 }
 
 function copyToPublic(dir, files) {
-  const outDir = join(PUBLIC, dir);
+  const outDir = join(root, 'public', DEST[dir]);
   mkdirSync(outDir, { recursive: true });
   const wanted = new Set(files);
   const pruned = [];
@@ -76,7 +82,7 @@ function copyToPublic(dir, files) {
   for (const existing of readdirSync(outDir)) {
     if (!wanted.has(existing) && !existing.startsWith('.')) {
       unlinkSync(join(outDir, existing));
-      pruned.push(`${dir}/${existing}`);
+      pruned.push(`${DEST[dir]}/${existing}`);
     }
   }
   for (const f of files) {
@@ -96,10 +102,11 @@ function generateManifest(files, resolved) {
 // The single source of truth is the assets-src/ folder; run \`pnpm assets\`
 // (or restart \`pnpm dev\`) after adding, removing or renaming files.
 // See AUTHORING.md for the drop-in naming contract.
-export const ASSET_FILES: { audio: string[]; models: string[]; ui: string[] } = {
+export const ASSET_FILES: { audio: string[]; models: string[]; ui: string[]; maps: string[] } = {
   audio: [${js(files.audio)}],
   models: [${js(files.models)}],
   ui: [${js(files.ui)}],
+  maps: [${js(files.maps)}],
 };
 
 export const RESOLVED_ASSETS = {
@@ -158,7 +165,8 @@ export async function scanAssets({ verbose = true } = {}) {
     const total = DIRS.reduce((n, d) => n + files[d].length, 0);
     console.log(
       `[assets] scanned assets-src/ -> ${total} files (audio ${files.audio.length}, ` +
-        `models ${files.models.length}, ui ${files.ui.length}); BGM=${resolved.music} SFX=${resolved.pickup}`,
+        `models ${files.models.length}, ui ${files.ui.length}, maps ${files.maps.length}); ` +
+        `BGM=${resolved.music} SFX=${resolved.pickup}`,
     );
     if (pruned.length) console.log(`[assets] pruned stale public copies: ${pruned.join(', ')}`);
     if (manifestChanged) console.log(`[assets] updated ${relative(root, MANIFEST_OUT)}`);

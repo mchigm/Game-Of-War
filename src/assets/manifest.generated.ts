@@ -2,10 +2,11 @@
 // The single source of truth is the assets-src/ folder; run `pnpm assets`
 // (or restart `pnpm dev`) after adding, removing or renaming files.
 // See AUTHORING.md for the drop-in naming contract.
-export const ASSET_FILES: { audio: string[]; models: string[]; ui: string[] } = {
+export const ASSET_FILES: { audio: string[]; models: string[]; ui: string[]; maps: string[] } = {
   audio: ["adventure.mp3", "legacy_music.wav", "legacy_music_bass.wav", "legacy_music_melody.wav", "pickup.wav"],
   models: ["enemy.gltf", "item.gltf", "player.gltf"],
   ui: ["hud-atlas.png"],
+  maps: ["demo.gowmap", "sample.gowmap"],
 };
 
 export const RESOLVED_ASSETS = {
