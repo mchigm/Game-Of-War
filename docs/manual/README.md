@@ -47,7 +47,7 @@ Human-facing deep reference for the **current state** of the project
 | Regenerate models + Pyxel WAVs + `.pyxres` + UI atlas | `pnpm assets` |
 | Models only | `node tools/make-models.mjs` |
 | Pyxel export only (stems + PNG + `.pyxres`) | `conda run -n netinfantry-pyxel python tools/export-pyxel.py` |
-| Open the Pyxel pixel-art/chiptune editor | `pnpm pyxel:edit` |
+| Open the Pyxel pixel-art/chiptune editor | `pnpm pyxel:edit` **or** `./tools/pyxel-edit.sh` |
 | Pyxel design sandbox (window) | `conda run -n netinfantry-pyxel python pyxel-prototype/main.py` |
 | Sandbox headless self-test | `conda run -n netinfantry-pyxel python pyxel-prototype/main.py --smoke` |
 | Recreate conda env / install Pyxel | `conda create -n netinfantry-pyxel python=3.12` · `conda run -n netinfantry-pyxel pip install pyxel` |

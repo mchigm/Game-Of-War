@@ -26,7 +26,7 @@ under `public/assets/`. `manifest.test.ts` fails if a referenced file is missing
 
 - **128–512-colour** painted textures: Krita/GIMP → PNG/WebP, referenced from the `.glb`.
 - **16-colour pixel art** (HUD icons, decals, sprites): draw in the Pyxel editor
-  (`pnpm pyxel:edit`) → `pnpm assets` exports the image bank to `public/assets/ui/hud-atlas.png`.
+  (`pnpm pyxel:edit` or `./tools/pyxel-edit.sh`) → `pnpm assets` exports the image bank to `public/assets/ui/hud-atlas.png`.
 
 ## Audio (`public/assets/audio/`)
 
@@ -48,6 +48,7 @@ under `public/assets/`. `manifest.test.ts` fails if a referenced file is missing
 | `tools/make-models.mjs` | generates the placeholder `.gltf` (two-cube player, enemy, item) |
 | `tools/export-pyxel.py` | renders Pyxel chiptune → WAV (+ stems), writes `.pyxres`, exports the image bank → PNG |
 | `tools/assets.mjs` | orchestrator for `pnpm assets` (models + Pyxel; conda is best-effort) |
+| `tools/pyxel-edit.sh` | opens the Pyxel editor on `assets-src/pyxel/netinfantry.pyxres` (locates the env's `pyxel` binary, falls back to `conda run`) |
 
 ## Pyxel design sandbox (`pyxel-prototype/`)
 
