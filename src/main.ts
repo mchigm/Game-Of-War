@@ -357,6 +357,10 @@ const textCtx: CommandContext = {
   selfPlayerId: () => selfId(),
   peerRoster: () => buildPeerRoster(),
   settings: settingsRegistry,
+  fps: () => (frameEma > 0 ? 1000 / frameEma : 0),
+  mapId: () => worldMap.id,
+  identity: () => storage.identity?.fingerprint.slice(0, 12) ?? 'unknown',
+  sessionInfo: () => session ? [`peers ${session.peerIds.length}`, `host ${session.isHost ? 'you' : session.hostId}`] : [],
 };
 
 const textCompletion: CompletionContext = {

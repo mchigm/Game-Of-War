@@ -30,6 +30,16 @@ export interface CommandContext {
   peerRoster(): PeerInfo[];
   /** Settings registry for `#get/#set/#unset/#settings/#reset`. */
   settings: SettingsRegistry;
+
+  // --- optional debug/helper hooks (injected by main.ts when available) ---
+  /** Current render FPS (EMA), or undefined when unknown. */
+  fps?(): number;
+  /** Current map id, or undefined when unknown. */
+  mapId?(): string;
+  /** Device identity fingerprint (short), or undefined. */
+  identity?(): string;
+  /** Extra session info lines for `#diag`/`#net` (optional). */
+  sessionInfo?(): string[];
 }
 
 export interface CommandDef {
@@ -191,6 +201,99 @@ export const COMMANDS: readonly CommandDef[] = [
     run(ctx) {
       const count = ctx.settings.resetAll();
       ctx.log(count > 0 ? `session settings reset (${count} key${count === 1 ? '' : 's'} restored)` : 'no session overrides');
+    },
+  },
+  // --- helpers ----------------------------------------------------------
+  {
+    name: 'cmds',
+    usage: 'cmds',
+    help: 'alias for #help',
+    run(ctx) {
+      for (const c of COMMANDS) ctx.log(`#${c.name.padEnd(9)} ${c.help}`);
+    },
+  },
+  {
+    name: 'about',
+    usage: 'about',
+    help: 'show the game name + build info',
+    run(ctx) {
+      ctx.log('NetInfantryGame — browser-only, peer-to-peer infantry game.');
+      ctx.log('No accounts, no backend, no developer cost.');
+      ctx.log('Try #help · #cmds · #state · #diag · #fps · #map · #id · #net');
+    },
+  },
+  {
+    name: 'state',
+    usage: 'state',
+    help: 'summarize mode, player slot, and room roster',
+    run(ctx) {
+      ctx.log(`mode ${ctx.mode()} · player ${ctx.selfPlayerId()}`);
+      const roster = ctx.peerRoster();
+      if (roster.length === 0) ctx.log('roster: (empty — single-player)');
+      else for (const p of roster) ctx.log(`  player ${p.playerId} · ${p.label}`);
+    },
+  },
+  // --- debug ------------------------------------------------------------
+  {
+    name: 'fps',
+    usage: 'fps',
+    help: 'show the current render FPS (Debug)',
+    run(ctx) {
+      if (!ctx.fps) {
+        ctx.log('fps: unavailable (no debug hook)', 'err');
+        return;
+      }
+      ctx.log(`fps ${ctx.fps().toFixed(0)}`);
+    },
+  },
+  {
+    name: 'map',
+    usage: 'map',
+    help: 'show the active map id (Debug)',
+    run(ctx) {
+      if (!ctx.mapId) {
+        ctx.log('map: unavailable (no debug hook)', 'err');
+        return;
+      }
+      ctx.log(`map ${ctx.mapId()}`);
+    },
+  },
+  {
+    name: 'id',
+    usage: 'id',
+    help: 'show your device identity fingerprint (Debug)',
+    run(ctx) {
+      if (!ctx.identity) {
+        ctx.log('identity: unavailable (no debug hook)', 'err');
+        return;
+      }
+      ctx.log(`identity ${ctx.identity()}`);
+    },
+  },
+  {
+    name: 'diag',
+    usage: 'diag',
+    help: 'dump mode/slot/peers/fps/map/identity in one block (Debug)',
+    run(ctx) {
+      ctx.log('--- diag ---', 'sys');
+      ctx.log(`mode   ${ctx.mode()}`);
+      ctx.log(`player ${ctx.selfPlayerId()}`);
+      ctx.log(`fps    ${ctx.fps ? ctx.fps().toFixed(0) : '—'}`);
+      ctx.log(`map    ${ctx.mapId ? ctx.mapId() : '—'}`);
+      ctx.log(`id     ${ctx.identity ? ctx.identity() : '—'}`);
+      ctx.log('---');
+    },
+  },
+  {
+    name: 'net',
+    usage: 'net',
+    help: 'show networking/session state (Debug)',
+    run(ctx) {
+      ctx.log(`mode ${ctx.mode()} · player ${ctx.selfPlayerId()}`);
+      const roster = ctx.peerRoster();
+      ctx.log(`peers ${roster.length}`);
+      for (const p of roster) ctx.log(`  player ${p.playerId} · ${p.label}`);
+      if (ctx.sessionInfo) for (const line of ctx.sessionInfo()) ctx.log(`  ${line}`);
     },
   },
 ];

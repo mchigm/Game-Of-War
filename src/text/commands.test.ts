@@ -58,6 +58,7 @@ describe('commands', () => {
   it('registers the planned commands and validates raw command lines', () => {
     expect(COMMANDS.map((c) => c.name)).toEqual([
       'help', 'clear', 'echo', 'whoami', 'players', 'settings', 'get', 'set', 'unset', 'reset',
+      'cmds', 'about', 'state', 'fps', 'map', 'id', 'diag', 'net',
     ]);
     const { ctx, lines } = mkCtx();
     runCommand('nonsense', ctx);
@@ -116,5 +117,54 @@ describe('commands', () => {
     expect(completeSettingValue({ settings: settings.registry } as CommandContext, 'view.invertX', 't')).toEqual(['true']);
     expect(completeSettingValue({ settings: settings.registry } as CommandContext, 'items.afterSpecial', '')).toEqual(['holster', 'restore']);
     expect(completeSettingValue({ settings: settings.registry } as CommandContext, 'missing', '')).toEqual([]);
+  });
+
+  it('#cmds / #about / #state helpers output without extra hooks', () => {
+    const { ctx, lines } = mkCtx();
+    runCommand('cmds', ctx);
+    expect(lines.length).toBe(COMMANDS.length);
+    const about = mkCtx();
+    runCommand('about', about.ctx);
+    expect(about.lines.join(' ')).toContain('NetInfantryGame');
+    const state = mkCtx();
+    runCommand('state', state.ctx);
+    expect(state.lines[0]).toBe('mode local · player 0');
+  });
+
+  it('#fps / #map / #id / #diag report graceful fallback when hooks are absent', () => {
+    // No debug hooks → each degrades to a clear "unavailable" notice.
+    const fps = mkCtx();
+    runCommand('fps', fps.ctx);
+    expect(fps.lines[0]).toContain('unavailable');
+    const map = mkCtx();
+    runCommand('map', map.ctx);
+    expect(map.lines[0]).toContain('unavailable');
+    const id = mkCtx();
+    runCommand('id', id.ctx);
+    expect(id.lines[0]).toContain('unavailable');
+  });
+
+  it('#fps / #map / #id / #diag use the injected debug hooks when present', () => {
+    const ctx = mkCtx({
+      fps: () => 60,
+      mapId: () => 'demo',
+      identity: () => 'abc123',
+      sessionInfo: () => ['peers 2', 'host you'],
+    }).ctx;
+    const lines: string[] = [];
+    const hooked: CommandContext = { ...ctx, log: (l) => lines.push(l) };
+    runCommand('fps', hooked);
+    expect(lines[0]).toBe('fps 60');
+    runCommand('map', hooked);
+    expect(lines[1]).toBe('map demo');
+    runCommand('id', hooked);
+    expect(lines[2]).toBe('identity abc123');
+    runCommand('diag', hooked);
+    expect(lines.slice(3).join(' ')).toContain('mode   local');
+    expect(lines.slice(3).join(' ')).toContain('demo');
+    expect(lines.slice(3).join(' ')).toContain('abc123');
+    runCommand('net', hooked);
+    expect(lines.slice(-1)[0]).toContain('host you');
+    expect(lines.join(' ')).toContain('peers 2');
   });
 });
