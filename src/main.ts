@@ -1143,7 +1143,17 @@ function frame(now: number): void {
           color: [0.75, 0.3, 0.9], // magenta = whole-body collision box
         });
         // Per-part hitboxes (bright green, oriented with the body; head with headYaw).
-        const { parts } = hitboxesFor({ x: e.x, y: e.y, z: e.z, yaw: e.yaw });
+        // The local player's head follows the view (headLook.headYaw); the body
+        // follows headLook.bodyYaw (the sim entity yaw), which turns to catch up
+        // when the view passes the ±85° limit.
+        const isSelf = e.id === selfId();
+        const { parts } = hitboxesFor({
+          x: e.x,
+          y: e.y,
+          z: e.z,
+          yaw: e.yaw,
+          headYaw: isSelf ? headLook.headYaw : e.yaw,
+        });
         parts.forEach((p, i) => {
           boxes.push({
             id: 1_000_000 + e.id * 16 + i,
