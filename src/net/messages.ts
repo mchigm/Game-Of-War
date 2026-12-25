@@ -27,6 +27,23 @@ export interface NetAssign {
   playerId: number;
 }
 
+/** Client → host: a Text-window chat line (public or to a player slot). */
+export interface NetTextUp {
+  k: 'txt';
+  to: 'all' | number;
+  body: string;
+}
+
+/** Host → peers: a stamped chat line (public or to one player's peer). */
+export interface NetChat {
+  k: 'chat';
+  from: number; // player slot; -1 = spectator
+  fromPeer: string;
+  to: 'all' | number;
+  body: string;
+  ts: number;
+}
+
 /** Broadcast: heartbeat + latest authoritative world state (for migration). */
 export interface NetState {
   k: 'state';
@@ -34,4 +51,4 @@ export interface NetState {
   state: WorldState;
 }
 
-export type WireMessage = NetInput | NetSnapshot | NetAssign | NetState;
+export type WireMessage = NetInput | NetSnapshot | NetAssign | NetState | NetTextUp | NetChat;

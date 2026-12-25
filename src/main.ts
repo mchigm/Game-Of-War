@@ -41,14 +41,22 @@ import {
   DEFAULT_ITEM_SETTINGS,
   DEFAULT_KEYBINDINGS,
   DEFAULT_MOVEMENT_SETTINGS,
+  DEFAULT_QUICK_TOGGLES,
+  DEFAULT_TEXT_SETTINGS,
   DEFAULT_VIEW_SETTINGS,
+  DIRECT_TARGET_MAX,
+  DIRECT_TARGET_MIN,
   keyLabel,
+  QUICK_TOGGLE_IDS,
+  QUICK_TOGGLE_LABELS,
   loadControlSettings,
   loadDebugSettings,
   loadImSettings,
   loadItemSettings,
   loadKeybindings,
   loadMovementSettings,
+  loadQuickToggles,
+  loadTextSettings,
   loadViewSettings,
   saveControlSettings,
   saveDebugSettings,
@@ -56,11 +64,21 @@ import {
   saveItemSettings,
   saveKeybindings,
   saveMovementSettings,
+  saveQuickToggles,
+  saveTextSettings,
   saveViewSettings,
   SENSITIVITY_MAX,
   SENSITIVITY_MIN,
+  clampFactor,
   type Keybindings,
+  type QuickToggleId,
 } from "./settings.ts";
+import { SettingsRegistry, type SettingDef, type SettingValue } from "./settings/registry.ts";
+import { initText, logLine, closeText, isTextOpen, openText, clearTextLog } from "./text/ui.ts";
+import type { TextHost } from "./text/ui.ts";
+import { COMMANDS, completeCommandArg, type CommandContext, type PeerInfo } from "./text/commands.ts";
+import type { CompletionContext, CompletionItem } from "./text/autocomplete.ts";
+import { routeChat } from "./net/text-router.ts";
 import { collisionBoxFor } from "./sim/hitbox.ts";
 import type { DebugBox } from "./render/renderer.ts";
 import { initCalc } from "./calc/ui.ts";
@@ -69,6 +87,7 @@ import { createOp } from "./world/crdt.ts";
 import { importPublicKey, signPayload } from "./storage/identity.ts";
 import { createNetworkMonitor, createReplicationGuard } from "./net/network.ts";
 import type { WorldState } from "./sim/world.ts";
+import type { NetChat, NetTextUp } from "./net/messages.ts";
 
 const stageEl = document.querySelector<HTMLCanvasElement>("#stage");
 const hudEl = document.querySelector<HTMLDivElement>("#hud");
@@ -131,6 +150,255 @@ const keybindings = loadKeybindings();
 const debugSettings = loadDebugSettings();
 /** Item preferences (after-special behaviour), persisted in localStorage. */
 const itemSettings = loadItemSettings();
+/** Text-window chat defaults (public / direct target), persisted. */
+const textSettings = loadTextSettings();
+/** Quick toggles: optional convenience keys, all disabled (null) by default. */
+const quickToggles = loadQuickToggles();
+
+// ---------------------------------------------------------------------------
+// Settings registry for the Text CLI: `#set` mutates the live objects in
+// memory only (session overrides — never persisted); `resetAll()` reloads the
+// saved values. resetSessionOverrides() runs whenever a new game starts.
+// ---------------------------------------------------------------------------
+
+function clampNum(v: number, min: number, max: number): number {
+  if (!Number.isFinite(v)) return min;
+  return Math.min(max, Math.max(min, v));
+}
+
+function buildSettingDefs(): SettingDef[] {
+  const defs: SettingDef[] = [];
+  const add = (def: SettingDef): void => {
+    defs.push(def);
+  };
+  const addBool = (key: string, label: string, get: () => boolean, set: (v: boolean) => void, reset: () => void): void =>
+    add({
+      key,
+      label,
+      type: 'boolean',
+      get,
+      set: (v: SettingValue) => {
+        set(v as boolean);
+        return get();
+      },
+      reset,
+    });
+  const addNum = (
+    key: string,
+    label: string,
+    min: number,
+    max: number,
+    get: () => number,
+    set: (v: number) => void,
+    reset: () => void,
+  ): void =>
+    add({
+      key,
+      label,
+      type: 'number',
+      min,
+      max,
+      get,
+      set: (v: SettingValue) => {
+        const clamped = clampNum(Number(v), min, max);
+        set(clamped);
+        return get();
+      },
+      reset,
+    });
+  const addEnum = (key: string, label: string, options: string[], get: () => string, set: (v: string) => void, reset: () => void): void =>
+    add({ key, label, type: 'enum', options, get, set: (v: SettingValue) => { set(v as string); return get(); }, reset });
+
+  // View
+  addBool('view.invertX', 'View: invert left/right', () => viewSettings.invertX, (v) => { viewSettings.invertX = v; }, () => { viewSettings.invertX = loadViewSettings().invertX; });
+  addBool('view.invertY', 'View: invert up/down', () => viewSettings.invertY, (v) => { viewSettings.invertY = v; }, () => { viewSettings.invertY = loadViewSettings().invertY; });
+  for (const dir of ['overall', 'up', 'down', 'left', 'right'] as const) {
+    addNum(
+      `view.sensitivity.${dir}`,
+      `View: sensitivity ${dir}`,
+      SENSITIVITY_MIN,
+      SENSITIVITY_MAX,
+      () => viewSettings.sensitivity[dir],
+      (v) => { viewSettings.sensitivity[dir] = clampFactor(v); },
+      () => { viewSettings.sensitivity[dir] = loadViewSettings().sensitivity[dir]; },
+    );
+  }
+
+  // Movement
+  addBool('movement.invertStrafe', 'Movement: invert strafe', () => movementSettings.invertStrafe, (v) => { movementSettings.invertStrafe = v; }, () => { movementSettings.invertStrafe = loadMovementSettings().invertStrafe; });
+  addBool('movement.invertForwardBack', 'Movement: invert forward/back', () => movementSettings.invertForwardBack, (v) => { movementSettings.invertForwardBack = v; }, () => { movementSettings.invertForwardBack = loadMovementSettings().invertForwardBack; });
+  for (const dir of ['overall', 'forward', 'back', 'left', 'right'] as const) {
+    addNum(
+      `movement.sensitivity.${dir}`,
+      `Movement: sensitivity ${dir}`,
+      SENSITIVITY_MIN,
+      SENSITIVITY_MAX,
+      () => movementSettings.sensitivity[dir],
+      (v) => { movementSettings.sensitivity[dir] = clampFactor(v); },
+      () => { movementSettings.sensitivity[dir] = loadMovementSettings().sensitivity[dir]; },
+    );
+  }
+
+  // Controls
+  addNum('controls.doubleTapWindowMs', 'Controls: double-tap window (ms)', 100, 600, () => controlSettings.doubleTapWindowMs, (v) => { controlSettings.doubleTapWindowMs = Math.round(v); }, () => { controlSettings.doubleTapWindowMs = loadControlSettings().doubleTapWindowMs; });
+  addNum('controls.tiptoeSpeed', 'Controls: tip-walk speed', 0.1, 1, () => controlSettings.tiptoeSpeed, (v) => { controlSettings.tiptoeSpeed = v; }, () => { controlSettings.tiptoeSpeed = loadControlSettings().tiptoeSpeed; });
+
+  // Items
+  addEnum('items.afterSpecial', 'Items: after special', ['holster', 'restore'], () => itemSettings.afterSpecial, (v) => { itemSettings.afterSpecial = v === 'restore' ? 'restore' : 'holster'; }, () => { itemSettings.afterSpecial = loadItemSettings().afterSpecial; });
+
+  // Text
+  addEnum('text.defaultTarget', 'Text: default destination', ['public', 'direct'], () => textSettings.defaultTarget, (v) => { textSettings.defaultTarget = v === 'direct' ? 'direct' : 'public'; }, () => { textSettings.defaultTarget = loadTextSettings().defaultTarget; });
+  addNum('text.defaultDirectTarget', 'Text: default direct player', DIRECT_TARGET_MIN, DIRECT_TARGET_MAX, () => textSettings.defaultDirectTarget, (v) => { textSettings.defaultDirectTarget = Math.round(v); }, () => { textSettings.defaultDirectTarget = loadTextSettings().defaultDirectTarget; });
+
+  // Debug
+  addBool('debug.showCollision', 'Debug: show collision boxes', () => debugSettings.showCollision, (v) => { debugSettings.showCollision = v; }, () => { debugSettings.showCollision = loadDebugSettings().showCollision; });
+
+  return defs;
+}
+
+const settingsRegistry = new SettingsRegistry(buildSettingDefs());
+
+/** Restore every session-overridden setting from saved values (new game start). */
+function resetSessionOverrides(): void {
+  const count = settingsRegistry.resetAll();
+  if (count > 0) logLine('sys', `session settings reset (${count} key${count === 1 ? '' : 's'} restored)`);
+}
+
+// ---------------------------------------------------------------------------
+// Text window host: chat delivery, CLI context, autocomplete context.
+// ---------------------------------------------------------------------------
+
+function chatLine(chat: NetChat, isSelf: boolean): string {
+  const fromLabel = isSelf ? 'you' : chat.from === -1 ? 'spectator' : `player ${chat.from}`;
+  const toLabel = !isSelf && chat.to !== 'all' && chat.to === selfId() ? 'you' : chat.to === 'all' ? 'all' : `player ${chat.to}`;
+  return `${fromLabel} → ${toLabel}: ${chat.body}`;
+}
+
+/** Send a chat line: host stamps + relays; client uploads to the host; local echoes. */
+function sendTextChat(to: 'all' | number, body: string): void {
+  if (mode === 'local' || !session) {
+    logLine('chat', chatLine({ k: 'chat', from: 0, fromPeer: '', to, body, ts: Date.now() }, true));
+    return;
+  }
+  const self = selfId();
+  if (mode === 'host') {
+    const chat: NetChat = { k: 'chat', from: self, fromPeer: session.selfId, to, body, ts: Date.now() };
+    logLine('chat', chatLine(chat, true));
+    if (to === 'all') {
+      session.broadcastChat(chat);
+      return;
+    }
+    const peerId = [...slotByPeer.entries()].find(([, slot]) => slot === to)?.[0];
+    if (!peerId) {
+      logLine('err', `player ${to} is not in the room`);
+      return;
+    }
+    session.broadcastChat(chat, peerId);
+    return;
+  }
+  // client: upload to the host, echo locally
+  session.sendText({ k: 'txt', to, body });
+  logLine('chat', chatLine({ k: 'chat', from: self, fromPeer: '', to, body, ts: Date.now() }, true));
+}
+
+/** Host receives a client chat line and relays it per the star topology. */
+function handleIncomingText(peerId: string, up: NetTextUp): void {
+  if (mode !== 'host' || !session) return;
+  const from = slotByPeer.get(peerId) ?? -1;
+  const chat: NetChat = { k: 'chat', from, fromPeer: peerId, to: up.to, body: up.body, ts: Date.now() };
+  const result = routeChat({
+    hostPlayerId: 0,
+    senderPeerId: peerId,
+    senderPlayerId: from,
+    to: up.to,
+    slotByPeer: [...slotByPeer.entries()],
+    peers: session.peerIds,
+  });
+  if (result.localDisplay) logLine('chat', chatLine(chat, false));
+  for (const delivery of result.deliveries) {
+    if (delivery.peerId === null) session.broadcastChat(chat);
+    else session.broadcastChat(chat, delivery.peerId);
+  }
+}
+
+/** Room roster for `#players` and `@` completion. */
+function buildPeerRoster(): PeerInfo[] {
+  if (mode === 'host' && session) {
+    const roster: PeerInfo[] = [{ playerId: 0, label: 'you (host)' }];
+    for (const [peerId, slot] of slotByPeer) {
+      if (slot >= 0) roster.push({ playerId: slot, label: `peer ${peerId.slice(0, 6)}…` });
+    }
+    return roster.sort((a, b) => a.playerId - b.playerId);
+  }
+  if (mode === 'client') {
+    return [
+      { playerId: selfId(), label: 'you' },
+      { playerId: -1, label: 'host' },
+    ];
+  }
+  return [{ playerId: 0, label: 'you (local)' }];
+}
+
+function targetCompletions(prefix: string): CompletionItem[] {
+  const items: CompletionItem[] = [{ text: 'all', hint: 'public chat' }];
+  for (const peer of buildPeerRoster()) {
+    if (peer.playerId < 0) continue;
+    items.push({ text: String(peer.playerId), hint: peer.label });
+  }
+  items.push({ text: 'group:', hint: 'reserved — future feature' });
+  return items.filter((i) => i.text.startsWith(prefix));
+}
+
+const textCtx: CommandContext = {
+  log: (line, kind = 'out') => logLine(kind === 'err' ? 'err' : kind === 'sys' ? 'sys' : 'out', line),
+  clearLog: () => clearTextLog(),
+  sendChat: (to, body) => sendTextChat(to, body),
+  mode: () => mode,
+  selfPlayerId: () => selfId(),
+  peerRoster: () => buildPeerRoster(),
+  settings: settingsRegistry,
+};
+
+const textCompletion: CompletionContext = {
+  commandNames: () => COMMANDS.map((c) => ({ text: c.name, hint: c.help })),
+  completeArg: (name, argIndex, prefix, args) =>
+    completeCommandArg(textCtx, name, argIndex, prefix, args).map((text) => ({ text })),
+  targets: (prefix) => targetCompletions(prefix),
+  events: () => [],
+};
+
+const textHost: TextHost = {
+  ctx: textCtx,
+  completion: textCompletion,
+  chatDefaultDest: () =>
+    textSettings.defaultTarget === 'direct' ? { to: textSettings.defaultDirectTarget } : { to: 'all' },
+  sendChat: (to, body) => sendTextChat(to, body),
+};
+
+/** Optional quick-toggle keys (Settings → Quick toggles; all disabled by default). */
+function runQuickToggle(id: QuickToggleId): void {
+  switch (id) {
+    case 'text':
+      if (isTextOpen()) closeText();
+      else {
+        closeIm();
+        openText();
+      }
+      break;
+    case 'musicAdd':
+      musicInput.click();
+      break;
+    case 'musicMute':
+      audio.setMuted(!audio.isMuted);
+      break;
+    case 'musicNext':
+      audio.nextTrack();
+      break;
+    case 'musicPlayPause':
+      audio.togglePlay();
+      break;
+  }
+}
 
 /**
  * Apply movement settings to raw key input: per-key speed factors (keyed on
@@ -546,6 +814,7 @@ function restoreState(state: WorldState): void {
 }
 
 function postInit(playerCount?: number, enemyCount?: number, itemCount?: number): void {
+  resetSessionOverrides(); // new game → drop CLI session-only settings
   worker.postMessage({
     type: "init",
     seed: 1337,
@@ -705,6 +974,13 @@ function wireSession(): void {
   });
   session.onAssign((playerId) => {
     selfPlayerId = playerId;
+  });
+  // Text chat: host relays `txt` uploads; peers display stamped `chat` lines.
+  session.onText((peerId, up) => {
+    handleIncomingText(peerId, up);
+  });
+  session.onChat((chat) => {
+    if (mode === 'client') logLine('chat', chatLine(chat, false));
   });
   session.onState((_peerId, state) => {
     // Receive a peer's authoritative state (heartbeat + handoff). The host's own
@@ -933,6 +1209,8 @@ async function start(): Promise<void> {
   });
   // Scientific calculator (IM → Calculator function).
   initCalc();
+  // Text window (IM → Text function): chat + #CLI + @targets + autocomplete.
+  initText(textHost);
   // Music player HUD widget (play/pause/next/prev/seek/shuffle/repeat/volume).
   musicPlayer = initMusicPlayer({ onAdd: () => musicInput.click() });
 
@@ -940,6 +1218,17 @@ async function start(): Promise<void> {
     // Don't react to keystrokes aimed at text fields (calculator input, etc.).
     const target = e.target as HTMLElement | null;
     if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT")) return;
+    // User-assigned quick toggles (Settings → Quick toggles; disabled by default).
+    if (!e.repeat) {
+      const quick = (Object.entries(quickToggles) as Array<[QuickToggleId, string | null]>).find(
+        ([, code]) => code === e.code,
+      );
+      if (quick) {
+        e.preventDefault();
+        runQuickToggle(quick[0]);
+        return;
+      }
+    }
     if (e.code === "KeyI") {
       toggleIm(); // I: integrated menu (pauses the game)
     } else if (e.code === "Escape") {
@@ -957,6 +1246,25 @@ async function start(): Promise<void> {
     settingsTab.render = (panel) => {
       const wrap = document.createElement("div");
       wrap.style.cssText = "display:flex;gap:10px;align-items:flex-start;";
+
+      // Session overrides banner (CLI `#set` values — in-game only, never saved).
+      const overrideKeys = settingsRegistry.overriddenKeys();
+      if (overrideKeys.length > 0) {
+        const banner = document.createElement("div");
+        banner.style.cssText =
+          "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px;padding:6px 8px;border:1px solid #f6c15e;border-radius:4px;color:#f6c15e;font:12px system-ui,sans-serif;";
+        const label = document.createElement("span");
+        label.textContent = `Session overrides (${overrideKeys.length}): ${overrideKeys.join(", ")}`;
+        const resetBtn = document.createElement("button");
+        resetBtn.type = "button";
+        resetBtn.textContent = "Reset session settings";
+        resetBtn.addEventListener("click", () => {
+          resetSessionOverrides();
+          refreshIm();
+        });
+        banner.append(label, resetBtn);
+        panel.appendChild(banner);
+      }
 
       const scrollBox = document.createElement("div");
       scrollBox.style.cssText =
@@ -1243,6 +1551,129 @@ async function start(): Promise<void> {
         "LMB is fixed to use. The Actions menu will be able to override this per tab (future feature).";
       itemSec.appendChild(itemHint);
 
+      // --- Text ---
+      const textSec = addSection("text", "Text");
+      const targetRow = document.createElement("label");
+      targetRow.style.cssText =
+        "display:flex;gap:8px;align-items:center;color:#dfe6ee;font:12px system-ui,sans-serif;";
+      const targetName = document.createElement("span");
+      targetName.style.width = "110px";
+      targetName.textContent = "Default target";
+      const targetSelect = document.createElement("select");
+      for (const [value, text] of [
+        ["public", "Public (default)"],
+        ["direct", "Direct to one player"],
+      ] as const) {
+        const opt = document.createElement("option");
+        opt.value = value;
+        opt.textContent = text;
+        targetSelect.appendChild(opt);
+      }
+      targetSelect.value = textSettings.defaultTarget;
+      targetSelect.addEventListener("change", () => {
+        textSettings.defaultTarget = targetSelect.value === "direct" ? "direct" : "public";
+        saveTextSettings(textSettings);
+      });
+      targetRow.append(targetName, targetSelect);
+      textSec.appendChild(targetRow);
+      const directRow = document.createElement("label");
+      directRow.style.cssText =
+        "display:flex;gap:8px;align-items:center;color:#dfe6ee;font:12px system-ui,sans-serif;";
+      const directName = document.createElement("span");
+      directName.style.width = "110px";
+      directName.textContent = "Direct player #";
+      const directInput = document.createElement("input");
+      directInput.type = "number";
+      directInput.min = String(DIRECT_TARGET_MIN);
+      directInput.max = String(DIRECT_TARGET_MAX);
+      directInput.value = String(textSettings.defaultDirectTarget);
+      directInput.style.width = "60px";
+      directInput.addEventListener("change", () => {
+        const n = Number(directInput.value);
+        textSettings.defaultDirectTarget = Number.isFinite(n)
+          ? Math.min(DIRECT_TARGET_MAX, Math.max(DIRECT_TARGET_MIN, Math.round(n)))
+          : DIRECT_TARGET_MIN;
+        directInput.value = String(textSettings.defaultDirectTarget);
+        saveTextSettings(textSettings);
+      });
+      directRow.append(directName, directInput);
+      textSec.appendChild(directRow);
+      const textHint = document.createElement("p");
+      textHint.textContent =
+        "Plain messages go to this destination. Prefix # for commands (CLI), @ for an explicit target. Groups are a future feature.";
+      textSec.appendChild(textHint);
+
+      // --- Quick toggles ---
+      const quickSec = addSection("quicktoggles", "Quick toggles");
+      const quickHint = document.createElement("p");
+      quickHint.textContent =
+        "Optional convenience keys — all disabled by default. Click Assign, press a key (Esc cancels); Clear disables.";
+      quickSec.appendChild(quickHint);
+      for (const id of QUICK_TOGGLE_IDS) {
+        const row = document.createElement("div");
+        row.style.cssText = "display:flex;gap:8px;align-items:center;";
+        const name = document.createElement("span");
+        name.style.width = "150px";
+        name.style.cssText += "color:#dfe6ee;font:12px system-ui,sans-serif;";
+        name.textContent = QUICK_TOGGLE_LABELS[id];
+        const codeBtn = document.createElement("button");
+        codeBtn.type = "button";
+        codeBtn.style.minWidth = "72px";
+        const code = quickToggles[id];
+        codeBtn.textContent = code ? keyLabel(code) : "Disabled";
+        codeBtn.disabled = code === null;
+        const assignBtn = document.createElement("button");
+        assignBtn.type = "button";
+        assignBtn.textContent = "Assign";
+        assignBtn.addEventListener("click", () => {
+          assignBtn.textContent = "Press a key…";
+          const onKey = (e: KeyboardEvent): void => {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            window.removeEventListener("keydown", onKey, true);
+            if (e.code === "Escape") {
+              assignBtn.textContent = "Assign";
+              return;
+            }
+            const usedByGame =
+              Object.values(keybindings).includes(e.code) ||
+              e.code === 'KeyI' ||
+              e.code === 'F1' ||
+              e.code === 'Escape';
+            const usedByQuick = (Object.entries(quickToggles) as Array<[QuickToggleId, string | null]>).some(
+              ([other, c]) => other !== id && c === e.code,
+            );
+            if (usedByGame || usedByQuick) {
+              const statusEl = document.getElementById("im-status");
+              if (statusEl) {
+                statusEl.textContent = usedByGame
+                  ? `"${keyLabel(e.code)}" is already a gameplay key.`
+                  : `"${keyLabel(e.code)}" is already a quick toggle.`;
+              }
+              assignBtn.textContent = "Assign";
+              return;
+            }
+            quickToggles[id] = e.code;
+            saveQuickToggles(quickToggles);
+            codeBtn.textContent = keyLabel(e.code);
+            codeBtn.disabled = false;
+            assignBtn.textContent = "Assign";
+          };
+          window.addEventListener("keydown", onKey, true);
+        });
+        const clearBtn = document.createElement("button");
+        clearBtn.type = "button";
+        clearBtn.textContent = "Clear";
+        clearBtn.addEventListener("click", () => {
+          quickToggles[id] = null;
+          saveQuickToggles(quickToggles);
+          codeBtn.textContent = "Disabled";
+          codeBtn.disabled = true;
+        });
+        row.append(name, codeBtn, assignBtn, clearBtn);
+        quickSec.appendChild(row);
+      }
+
       // --- Audio ---
       const audioSec = addSection("audio", "Audio");
       toggle(audioSec, "Mute", audio.isMuted, (on) => audio.setMuted(on));
@@ -1322,6 +1753,10 @@ async function start(): Promise<void> {
         controlSettings.doubleTapWindowMs = DEFAULT_CONTROL_SETTINGS.doubleTapWindowMs;
         controlSettings.tiptoeSpeed = DEFAULT_CONTROL_SETTINGS.tiptoeSpeed;
         itemSettings.afterSpecial = DEFAULT_ITEM_SETTINGS.afterSpecial;
+        textSettings.defaultTarget = DEFAULT_TEXT_SETTINGS.defaultTarget;
+        textSettings.defaultDirectTarget = DEFAULT_TEXT_SETTINGS.defaultDirectTarget;
+        for (const id of QUICK_TOGGLE_IDS) quickToggles[id] = DEFAULT_QUICK_TOGGLES[id];
+        settingsRegistry.resetAll();
         saveViewSettings(viewSettings);
         saveMovementSettings(movementSettings);
         saveKeybindings(keybindings);
@@ -1329,10 +1764,12 @@ async function start(): Promise<void> {
         saveDebugSettings(debugSettings);
         saveControlSettings(controlSettings);
         saveItemSettings(itemSettings);
+        saveTextSettings(textSettings);
+        saveQuickToggles(quickToggles);
         refreshIm(); // rebuild the Settings UI (and tabs) with the defaults
       });
       const resetHint = document.createElement("p");
-      resetHint.textContent = "Restores view, movement, keybinds, menu, items, debug and control settings.";
+      resetHint.textContent = "Restores view, movement, keybinds, menu, items, text, quick toggles, debug and control settings.";
       resetSec.append(resetBtn, resetHint);
 
       refreshDisplays();

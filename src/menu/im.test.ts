@@ -39,7 +39,7 @@ describe('integrated menu registry (mod contract)', () => {
       'Select/Deselect ALL',
       'Quit game',
       'Calculator',
-      'Console',
+      'Text',
       'Select',
       'Expand',
     ]) {

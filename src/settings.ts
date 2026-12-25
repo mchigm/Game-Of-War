@@ -262,6 +262,118 @@ export function saveItemSettings(settings: ItemSettings, storage: Storage = wind
 }
 
 // ---------------------------------------------------------------------------
+// Text settings — chat defaults for the Text window.
+//   defaultTarget: 'public' (broadcast) | 'direct' (defaultDirectTarget slot).
+// ---------------------------------------------------------------------------
+
+export type TextDefaultTarget = 'public' | 'direct';
+
+export interface TextSettings {
+  defaultTarget: TextDefaultTarget;
+  /** Player slot used when defaultTarget = 'direct'. */
+  defaultDirectTarget: number;
+}
+
+export const DEFAULT_TEXT_SETTINGS: TextSettings = { defaultTarget: 'public', defaultDirectTarget: 1 };
+export const DIRECT_TARGET_MIN = 0;
+export const DIRECT_TARGET_MAX = 9;
+
+export function sanitizeTextSettings(raw: unknown): TextSettings {
+  const r = (raw ?? {}) as Partial<TextSettings>;
+  const direct = Number(r.defaultDirectTarget);
+  return {
+    defaultTarget: r.defaultTarget === 'direct' ? 'direct' : 'public',
+    defaultDirectTarget: Number.isFinite(direct)
+      ? Math.min(DIRECT_TARGET_MAX, Math.max(DIRECT_TARGET_MIN, Math.round(direct)))
+      : DEFAULT_TEXT_SETTINGS.defaultDirectTarget,
+  };
+}
+
+const TEXT_STORAGE_KEY = 'netinfantry.textSettings';
+
+export function loadTextSettings(storage: Storage = window.localStorage): TextSettings {
+  try {
+    const raw = storage.getItem(TEXT_STORAGE_KEY);
+    if (raw) return sanitizeTextSettings(JSON.parse(raw) as unknown);
+  } catch {
+    // corrupted/blocked storage → defaults
+  }
+  return { ...DEFAULT_TEXT_SETTINGS };
+}
+
+export function saveTextSettings(settings: TextSettings, storage: Storage = window.localStorage): void {
+  try {
+    storage.setItem(TEXT_STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    // storage full/blocked — settings stay session-only
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Quick toggles — optional convenience keys, DISABLED (null) by default; the
+// user must assign a key in Settings → Quick toggles. `text` opens the Text
+// window; the music entries bring back the removed O/M/B quick keys.
+// ---------------------------------------------------------------------------
+
+export type QuickToggleId = 'text' | 'musicAdd' | 'musicMute' | 'musicNext' | 'musicPlayPause';
+
+export const QUICK_TOGGLE_IDS: readonly QuickToggleId[] = [
+  'text',
+  'musicAdd',
+  'musicMute',
+  'musicNext',
+  'musicPlayPause',
+];
+
+export const QUICK_TOGGLE_LABELS: Record<QuickToggleId, string> = {
+  text: 'Toggle Text window',
+  musicAdd: 'Music: add track',
+  musicMute: 'Music: mute',
+  musicNext: 'Music: next track',
+  musicPlayPause: 'Music: play / pause',
+};
+
+export type QuickToggleBindings = Record<QuickToggleId, string | null>;
+
+export const DEFAULT_QUICK_TOGGLES: QuickToggleBindings = {
+  text: null,
+  musicAdd: null,
+  musicMute: null,
+  musicNext: null,
+  musicPlayPause: null,
+};
+
+export function sanitizeQuickToggles(raw: unknown): QuickToggleBindings {
+  const r = (raw ?? {}) as Partial<Record<QuickToggleId, unknown>>;
+  const out = { ...DEFAULT_QUICK_TOGGLES };
+  for (const id of QUICK_TOGGLE_IDS) {
+    const v = r[id];
+    if (typeof v === 'string' && v.length > 0) out[id] = v;
+  }
+  return out;
+}
+
+const QUICK_TOGGLE_STORAGE_KEY = 'netinfantry.quickToggles';
+
+export function loadQuickToggles(storage: Storage = window.localStorage): QuickToggleBindings {
+  try {
+    const raw = storage.getItem(QUICK_TOGGLE_STORAGE_KEY);
+    if (raw) return sanitizeQuickToggles(JSON.parse(raw) as unknown);
+  } catch {
+    // corrupted/blocked storage → defaults (all disabled)
+  }
+  return { ...DEFAULT_QUICK_TOGGLES };
+}
+
+export function saveQuickToggles(bindings: QuickToggleBindings, storage: Storage = window.localStorage): void {
+  try {
+    storage.setItem(QUICK_TOGGLE_STORAGE_KEY, JSON.stringify(bindings));
+  } catch {
+    // storage full/blocked — settings stay session-only
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Control settings — double-tap gestures.
 //   double-tap W → sprint; double-tap S → tip-walk backwards (slow sneak).
 // ---------------------------------------------------------------------------

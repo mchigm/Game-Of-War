@@ -2,7 +2,7 @@ import { joinRoom } from 'trystero';
 import type { MessageAction, Room } from 'trystero';
 import { electHost } from './election.ts';
 import { buildTrysteroConfig, NET_CONFIG } from './config.ts';
-import type { NetAssign, NetInput, NetSnapshot, NetState } from './messages.ts';
+import type { NetAssign, NetChat, NetInput, NetSnapshot, NetState, NetTextUp } from './messages.ts';
 import type { InputState } from '../sim/protocol.ts';
 import type { ReplicationMessage, ReplicationTransport } from './transport.ts';
 import type { GossipMessage, GossipTransport } from '../world/gossip.ts';
@@ -39,6 +39,8 @@ export class MatchSession {
   private readonly replAction: MessageAction<ReplicationMessage>;
   private readonly gossipAction: MessageAction<GossipMessage>;
   private readonly stateAction: MessageAction<NetState>;
+  private readonly textAction: MessageAction<NetTextUp>;
+  private readonly chatAction: MessageAction<NetChat>;
   private readonly peers = new Set<string>();
   private readonly callbacks: MatchCallbacks;
   private hostValue: string;
@@ -53,6 +55,8 @@ export class MatchSession {
     replAction: MessageAction<ReplicationMessage>,
     gossipAction: MessageAction<GossipMessage>,
     stateAction: MessageAction<NetState>,
+    textAction: MessageAction<NetTextUp>,
+    chatAction: MessageAction<NetChat>,
     callbacks: MatchCallbacks,
   ) {
     this.room = room;
@@ -64,6 +68,8 @@ export class MatchSession {
     this.replAction = replAction;
     this.gossipAction = gossipAction;
     this.stateAction = stateAction;
+    this.textAction = textAction;
+    this.chatAction = chatAction;
     this.callbacks = callbacks;
     this.hostValue = selfId;
 
@@ -99,6 +105,8 @@ export class MatchSession {
       room.makeAction<ReplicationMessage>('repl' as never),
       room.makeAction<GossipMessage>('gossip' as never),
       room.makeAction<NetState>('state'),
+      room.makeAction<NetTextUp>('text'),
+      room.makeAction<NetChat>('chat'),
       callbacks,
     );
   }
@@ -154,6 +162,24 @@ export class MatchSession {
 
   onAssign(handler: (playerId: number) => void): void {
     this.assignAction.onMessage((data) => handler(data.playerId));
+  }
+
+  /** Client → host: a Text chat line. */
+  sendText(up: NetTextUp): void {
+    void this.textAction.send(up, { target: this.hostValue });
+  }
+
+  onText(handler: (peerId: string, up: NetTextUp) => void): void {
+    this.textAction.onMessage((data, context) => handler(context.peerId, data));
+  }
+
+  /** Host → peers: a stamped chat line (broadcast, or to one peer via `target`). */
+  broadcastChat(chat: NetChat, target?: string): void {
+    void this.chatAction.send(chat, target ? { target } : undefined);
+  }
+
+  onChat(handler: (chat: NetChat) => void): void {
+    this.chatAction.onMessage((data) => handler(data));
   }
 
   /** P3: transport adapter over the room's `repl` action. */

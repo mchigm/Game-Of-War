@@ -65,6 +65,12 @@ In-game keys: **WASD** move · **arrows** look (↑ look up, ↓ look down, ← 
 **LMB** use item · **Space** use special · **I** menu (game keeps running; **Esc** closes) ·
 **F1** diagnostics. Music: keyboard **media keys** (⏮ ⏯ ⏭ · stop · volume up/down/mute) or the player widget.
 
+**Text window** (IM → Text, stays open when the IM closes): plain text = chat ·
+`#` = command / CLI (`#help`, `#set key value` …) · `@all`/`@0–9` = targeted chat ·
+Tab completes, ↑/↓ browse. `#set` tunes settings for the session only (never saved;
+`#reset` restores, or it resets on a new game). Optional quick-toggle keys:
+Settings → Quick toggles (all disabled by default — you assign them).
+
 ## Keeping the manual fresh
 
 A **pre-commit hook** (`simple-git-hooks` → `node tools/check-manual.mjs`) warns when a

@@ -14,6 +14,7 @@
 
 import { loadImSettings } from "../settings.ts";
 import { openCalc } from "../calc/ui.ts";
+import { openText } from "../text/ui.ts";
 
 export interface ImTab {
   id: string;
@@ -78,7 +79,18 @@ export const IM_FUNCTIONS: readonly ImFunction[] = [
   },
   { id: 'exit', label: 'Quit game', handlers: { '*': (_tab, ctx) => ctx.close() } },
   { id: 'calc', label: 'Calculator', handlers: { '*': () => openCalc() } },
-  { id: 'console', label: 'Console', handlers: reserved('Console') },
+  {
+    id: 'text',
+    label: 'Text',
+    handlers: {
+      '*': (_tab, ctx) => {
+        // Launch action: close the IM and open the Text window focused, so the
+        // game keeps running with the Text window usable while the IM is closed.
+        ctx.close();
+        openText();
+      },
+    },
+  },
   { id: 'select', label: 'Select', handlers: reserved('Select (drag-rectangle selection)') },
   { id: 'expand', label: 'Expand', handlers: reserved('Expand (contextual menu)') },
   { id: 'reserved7', label: 'Reserved 7', handlers: reserved('Function slot 7') },
