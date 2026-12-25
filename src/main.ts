@@ -79,7 +79,7 @@ import type { TextHost } from "./text/ui.ts";
 import { COMMANDS, completeCommandArg, type CommandContext, type PeerInfo } from "./text/commands.ts";
 import type { CompletionContext, CompletionItem } from "./text/autocomplete.ts";
 import { routeChat } from "./net/text-router.ts";
-import { collisionBoxFor } from "./sim/hitbox.ts";
+import { collisionBoxFor, hitboxesFor } from "./sim/hitbox.ts";
 import type { DebugBox } from "./render/renderer.ts";
 import { initCalc } from "./calc/ui.ts";
 import { isTouchDevice, openKeyboardMap } from "./settings/keyboard-map.ts";
@@ -1125,23 +1125,34 @@ function frame(now: number): void {
 
   if (renderer && curr) {
     resize();
-    // Debug: wireframe collision boxes for humanoids (players + enemies).
-    const boxes: DebugBox[] = debugSettings.showCollision
-      ? curr.entities
-          .filter((e) => e.kind === "player" || e.kind === "enemy")
-          .map((e) => {
-            const c = collisionBoxFor({ x: e.x, y: e.y, z: e.z, yaw: e.yaw });
-            return {
-              id: e.id,
-              center: [
-                (c.min[0] + c.max[0]) / 2,
-                (c.min[1] + c.max[1]) / 2,
-                (c.min[2] + c.max[2]) / 2,
-              ],
-              size: [c.max[0] - c.min[0], c.max[1] - c.min[1], c.max[2] - c.min[2]],
-            };
-          })
-      : [];
+    // Debug: wireframe collision box + per-part hitboxes for humanoids.
+    const boxes: DebugBox[] = [];
+    if (debugSettings.showCollision) {
+      for (const e of curr.entities) {
+        if (e.kind !== "player" && e.kind !== "enemy") continue;
+        // Whole-body collision box (axis-aligned bound of the yaw-rotated footprint).
+        const c = collisionBoxFor({ x: e.x, y: e.y, z: e.z, yaw: e.yaw });
+        boxes.push({
+          id: e.id,
+          center: [
+            (c.min[0] + c.max[0]) / 2,
+            (c.min[1] + c.max[1]) / 2,
+            (c.min[2] + c.max[2]) / 2,
+          ],
+          size: [c.max[0] - c.min[0], c.max[1] - c.min[1], c.max[2] - c.min[2]],
+        });
+        // Per-part hitboxes (oriented with the body; head rotates with headYaw).
+        const { parts } = hitboxesFor({ x: e.x, y: e.y, z: e.z, yaw: e.yaw });
+        parts.forEach((p, i) => {
+          boxes.push({
+            id: 1_000_000 + e.id * 16 + i,
+            center: p.center,
+            size: [p.halfExtents[0] * 2, p.halfExtents[1] * 2, p.halfExtents[2] * 2],
+            yaw: p.yaw,
+          });
+        });
+      }
+    }
     renderer.setDebugBoxes(boxes);
     renderer.render({
       camera: camera.poseFor(playerPos()),

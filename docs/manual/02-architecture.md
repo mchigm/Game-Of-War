@@ -102,8 +102,11 @@ worker (sim.worker.ts)
   static for now (issues #10/#11). `pointInPart`/`aabbOverlap`/`orientedFootprintsOverlap`
   (SAT, yaw-aware) are the shape-aware hit tests; `collisionFootprint` exposes the
   oriented footprint; `World.hitboxesForEntity(id)` exposes each entity's parts + box.
-  Settings → Debug → **Show collision boxes** renders the wireframe AABBs
-  (not the part hitboxes) via `Renderer.setDebugBoxes`.
+  Settings → Debug → **Show collision boxes** (or the `#hitbox` Text command)
+  renders wireframes via `Renderer.setDebugBoxes`: the whole-body collision box
+  **plus the per-part hitboxes** (legs/body/neck/head/arms as oriented boxes —
+  `DebugBox` carries a `yaw` so each part follows the body, and the head follows
+  the view).
 
 - `Renderer` interface: `{ backend, setMap(map), resize, render(frame), dispose }`.
 - `babylon-scene.ts` — the only active renderer:

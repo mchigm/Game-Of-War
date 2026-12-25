@@ -306,15 +306,16 @@ export function initText(textHost: TextHost): void {
   const closeBtn = el('text-close');
   if (closeBtn) closeBtn.addEventListener('click', closeText);
 
-  // Drag the window by its header (like the calculator).
+  // Drag the window by its header (the *window*, not the outer #text wrapper).
   const head = el('text-head');
-  const windowEl = win();
+  const windowEl = el('text-window');
   if (head && windowEl) {
     let dragging = false;
     let offsetX = 0;
     let offsetY = 0;
     head.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
+      if ((e.target as HTMLElement).closest('#text-close')) return; // let ✕ click through
       dragging = true;
       head.setPointerCapture(e.pointerId);
       const rect = windowEl.getBoundingClientRect();
@@ -333,5 +334,36 @@ export function initText(textHost: TextHost): void {
     head.addEventListener('pointermove', move);
     head.addEventListener('pointerup', release);
     head.addEventListener('pointercancel', release);
+  }
+
+  // Resize the window from its bottom-right handle.
+  const resize = el('text-resize');
+  if (resize && windowEl) {
+    let resizing = false;
+    let startW = 0;
+    let startH = 0;
+    let startX = 0;
+    let startY = 0;
+    resize.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      resizing = true;
+      resize.setPointerCapture(e.pointerId);
+      const rect = windowEl.getBoundingClientRect();
+      startW = rect.width;
+      startH = rect.height;
+      startX = e.clientX;
+      startY = e.clientY;
+    });
+    const onMove = (e: PointerEvent): void => {
+      if (!resizing) return;
+      windowEl.style.width = `${Math.max(240, startW + (e.clientX - startX))}px`;
+      windowEl.style.height = `${Math.max(120, startH + (e.clientY - startY))}px`;
+    };
+    const stop = (): void => {
+      resizing = false;
+    };
+    resize.addEventListener('pointermove', onMove);
+    resize.addEventListener('pointerup', stop);
+    resize.addEventListener('pointercancel', stop);
   }
 }

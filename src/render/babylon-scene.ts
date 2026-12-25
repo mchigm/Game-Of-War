@@ -283,6 +283,7 @@ export async function createBabylonRenderer(canvas: HTMLCanvasElement): Promise<
         }
         node.scaling.set(b.size[0], b.size[1], b.size[2]);
         node.position.set(b.center[0], b.center[1], b.center[2]);
+        node.rotation.y = b.yaw ?? 0;
       }
     },
     render(frame: RenderFrame) {

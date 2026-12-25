@@ -83,11 +83,12 @@
       #music-list li.active { background: #3b82f6; color: #ffffff; }
       #music-list li.dragging { opacity: 0.5; }
       #text { position: fixed; z-index: 26; }
-      #text-window { position: fixed; right: 16px; top: 64px; width: min(420px, 94vw); background: #1c2129; border: 1px solid #4a5568; border-radius: 8px; padding: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); display: flex; flex-direction: column; gap: 6px; }
+      #text-window { position: fixed; right: 16px; top: 64px; width: min(420px, 94vw); min-width: 240px; min-height: 120px; background: #1c2129; border: 1px solid #4a5568; border-radius: 8px; padding: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); display: flex; flex-direction: column; gap: 6px; }
       #text-head { display: flex; align-items: center; gap: 8px; font: 13px system-ui, sans-serif; color: #dfe6ee; cursor: move; user-select: none; touch-action: none; }
       #text-head span { flex: 1; }
       #text-close { font: 11px system-ui, sans-serif; padding: 3px 7px; border: 1px solid #4a5568; border-radius: 4px; background: #2d3748; color: #dfe6ee; cursor: pointer; }
-      #text-log { background: #11151b; border: 1px solid #4a5568; border-radius: 4px; padding: 6px 8px; max-height: 34vh; min-height: 60px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+      #text-log { background: #11151b; border: 1px solid #4a5568; border-radius: 4px; padding: 6px 8px; min-height: 60px; flex: 1 1 auto; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+      #text-resize { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 50%, #4a5568 50%); border-bottom-right-radius: 7px; }
       #text-log .t-line { font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; color: #dfe6ee; word-break: break-word; }
       #text-log .t-sys { color: #8b98a8; }
       #text-log .t-out { color: #7fd4a8; }
@@ -148,6 +149,7 @@
           <span id="text-mode">CHAT</span>
           <input id="text-input" autocomplete="off" spellcheck="false" />
         </div>
+        <div id="text-resize"></div>
       </div>
     </div>
     <div id="calc" hidden>

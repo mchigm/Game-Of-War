@@ -22,6 +22,8 @@ export interface DebugBox {
   id: number;
   center: [number, number, number];
   size: [number, number, number];
+  /** Body yaw (radians) — rotates the wireframe box about Y. Undefined = axis-aligned. */
+  yaw?: number;
 }
 
 export type RendererBackend = 'webgpu' | 'webgl2';
