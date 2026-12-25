@@ -224,12 +224,12 @@ worker (sim.worker.ts)
 - `I` expands the top pane — **the game keeps running**: movement (WASD) still
   flows while the menu is open ("walk in the dark" — the Map tab will show a
   live radar, issue #9), and **←/→ arrows switch tabs**, so the look controls
-  are suspended while the pane is open. `I`, `Esc`, or the **Exit** function
+  are suspended while the pane is open. `I`, `Esc`, or the **Quit game** function
   close it.
 - Layout is **table-style**: a horizontal **tab bar** across the top (six tabs:
   Map, Action, Home, Items, Cosmetics, Settings) is the header row;
   the vertical **function list** (ten fixed functions: Select/Deselect ALL,
-  Exit, Text, Console, Select, Expand, and four reserved slots) is the left
+  Quit game, Calculator, Console, Select, Expand, and four reserved slots) is the left
   header column; each tab's **content panel** fills the body cell
   (`ImTab.render` builds it lazily); tabs without one show a placeholder.
   **←/→ arrows switch tabs** while the menu is open, and opening always lands
@@ -252,8 +252,8 @@ worker (sim.worker.ts)
   item smooth-jumps to that section. Keybinds rebind all gameplay keys (click
   a binding → press the new key, Esc cancels; persisted and read live by
   `src/input.ts`) — the **HUD key hint** reflects the live bindings too.
-- The always-on **top-right bar** keeps **Export save / Import save / Exit**
-  (Exit tears the game down: worker terminated, session left, loop stopped,
+- The always-on **top-right bar** keeps **Export save / Import save / Quit game**
+  (Quit game tears the game down: worker terminated, session left, loop stopped,
   audio stopped, "Game closed" screen). The bar sits above the IM pane
   (higher z-index), so it stays clickable while the menu is open.
 - Mod contract (`src/menu/im.ts`): tabs live in the extensible `IM_TABS`

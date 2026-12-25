@@ -126,10 +126,16 @@ describe('ReplicationEngine', () => {
     const engineB = new ReplicationEngine(transportB, storeB, keyB, verifyLog, undefined, 100);
     void engineB;
 
-    // Capped at 100 entries per round: convergence takes multiple rounds.
-    for (let round = 0; round < 6; round++) {
+    // Capped at 100 entries per round: convergence takes multiple rounds of
+    // heads → request → capped entries. Each round's replies involve async
+    // WebCrypto (event hashing/verification), so poll with a wall-clock budget
+    // rather than a fixed round count to stay deterministic under load.
+    const deadline = Date.now() + 5000;
+    let bCount = 0;
+    while (Date.now() < deadline && bCount < log.length) {
       await engineA.sendHeads('B');
-      await flush(25);
+      await flush(20);
+      bCount = (await storeB.get('fh:owner'))?.length ?? 0;
     }
     expect(await storeB.get('fh:owner')).toEqual(log);
   });

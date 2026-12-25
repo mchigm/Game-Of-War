@@ -37,7 +37,7 @@ describe('integrated menu registry (mod contract)', () => {
     const labels = IM_FUNCTIONS.map((f) => f.label);
     for (const label of [
       'Select/Deselect ALL',
-      'Exit',
+      'Quit game',
       'Calculator',
       'Console',
       'Select',
@@ -47,7 +47,7 @@ describe('integrated menu registry (mod contract)', () => {
     }
   });
 
-  it('closes the menu when the Exit function runs', () => {
+  it('closes the menu when the Quit game function runs', () => {
     const exit = IM_FUNCTIONS.find((f) => f.id === 'exit');
     expect(exit).toBeDefined();
     let closed = false;

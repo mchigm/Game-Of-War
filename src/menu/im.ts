@@ -76,7 +76,7 @@ export const IM_FUNCTIONS: readonly ImFunction[] = [
       },
     },
   },
-  { id: 'exit', label: 'Exit', handlers: { '*': (_tab, ctx) => ctx.close() } },
+  { id: 'exit', label: 'Quit game', handlers: { '*': (_tab, ctx) => ctx.close() } },
   { id: 'calc', label: 'Calculator', handlers: { '*': () => openCalc() } },
   { id: 'console', label: 'Console', handlers: reserved('Console') },
   { id: 'select', label: 'Select', handlers: reserved('Select (drag-rectangle selection)') },
