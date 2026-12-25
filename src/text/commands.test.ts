@@ -33,6 +33,19 @@ function fakeSettings(): { registry: SettingsRegistry; live: Record<string, Sett
         live['items.afterSpecial'] = saved['items.afterSpecial']!;
       },
     },
+    {
+      key: 'debug.showCollision',
+      label: 'debug.showCollision',
+      type: 'boolean',
+      get: () => live['debug.showCollision']!,
+      set: (v) => {
+        live['debug.showCollision'] = v === true;
+        return live['debug.showCollision']!;
+      },
+      reset: () => {
+        live['debug.showCollision'] = saved['debug.showCollision']!;
+      },
+    },
   ];
   return { registry: new SettingsRegistry(defs), live, saved };
 }
@@ -58,7 +71,7 @@ describe('commands', () => {
   it('registers the planned commands and validates raw command lines', () => {
     expect(COMMANDS.map((c) => c.name)).toEqual([
       'help', 'clear', 'echo', 'whoami', 'players', 'settings', 'get', 'set', 'unset', 'reset',
-      'cmds', 'about', 'state', 'fps', 'map', 'id', 'diag', 'net',
+      'cmds', 'about', 'state', 'fps', 'map', 'id', 'diag', 'net', 'hitbox',
     ]);
     const { ctx, lines } = mkCtx();
     runCommand('nonsense', ctx);
@@ -166,5 +179,25 @@ describe('commands', () => {
     runCommand('net', hooked);
     expect(lines.slice(-1)[0]).toContain('host you');
     expect(lines.join(' ')).toContain('peers 2');
+  });
+
+  it('#hitbox toggles / sets / reports the debug.showCollision setting', () => {
+    const settings = fakeSettings();
+    settings.live['debug.showCollision'] = false;
+    const { ctx, lines } = mkCtx({ settings: settings.registry });
+
+    runCommand('hitbox', ctx); // no arg → toggle off→on
+    expect(settings.live['debug.showCollision']).toBe(true);
+    expect(lines[0]).toContain('debug.showCollision = true');
+
+    runCommand('hitbox on', ctx); // explicit on (no-op)
+    expect(settings.live['debug.showCollision']).toBe(true);
+
+    runCommand('hitbox off', ctx);
+    expect(settings.live['debug.showCollision']).toBe(false);
+    expect(lines[2]).toContain('debug.showCollision = false');
+
+    runCommand('hitbox maybe', ctx); // bad arg
+    expect(lines[3]).toContain('usage: #hitbox');
   });
 });

@@ -296,6 +296,27 @@ export const COMMANDS: readonly CommandDef[] = [
       if (ctx.sessionInfo) for (const line of ctx.sessionInfo()) ctx.log(`  ${line}`);
     },
   },
+  {
+    name: 'hitbox',
+    usage: 'hitbox [on|off]',
+    help: 'toggle collision-box wireframes (Debug; same setting as Settings → Debug)',
+    run(ctx, args) {
+      const key = 'debug.showCollision';
+      const arg = args[0]?.toLowerCase();
+      const current = ctx.settings.get(key) === true;
+      if (arg === 'on' || arg === 'off' || arg === undefined) {
+        const next = arg === undefined ? !current : arg === 'on';
+        const result = ctx.settings.set(key, String(next));
+        if (!result.ok) {
+          ctx.log(result.error, 'err');
+          return;
+        }
+        ctx.log(`${key} = ${String(result.value)}  (session only — Settings → Debug persists it)`);
+        return;
+      }
+      ctx.log('usage: #hitbox [on|off]', 'err');
+    },
+  },
 ];
 
 export function findCommand(name: string): CommandDef | undefined {

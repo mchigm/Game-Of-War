@@ -258,10 +258,12 @@ worker (sim.worker.ts)
   a **“Session overrides (N)” banner** with a reset button.
 - **Helper + debug commands**: `cmds` (alias for `help`), `about` (game/build
   info), `state` (mode/slot/roster) are helpers; `fps`, `map`, `id` (device
-  fingerprint), `diag` (one-block dump), `net` (session/peer state) are debug.
-  They read optional hooks on `CommandContext` (`fps`/`mapId`/`identity`/
-  `sessionInfo`) injected by `main.ts`, and degrade to a clean "unavailable"
-  notice when a hook is absent — so the module stays pure and node-testable.
+  fingerprint), `diag` (one-block dump), `net` (session/peer state), and
+  `hitbox [on|off]` (toggle the collision-box wireframes — same setting as
+  Settings → Debug, applied as a session override) are debug. They read optional
+  hooks on `CommandContext` (`fps`/`mapId`/`identity`/`sessionInfo`) injected by
+  `main.ts`, and degrade to a clean "unavailable" notice when a hook is absent —
+  so the module stays pure and node-testable.
 - **Quick toggles** (Settings → Quick toggles): optional convenience keys —
   **all disabled by default**; the user assigns a key per action (Assign →
   press key, Esc cancels; Clear disables; conflicts with gameplay keys and
