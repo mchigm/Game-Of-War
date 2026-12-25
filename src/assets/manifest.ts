@@ -38,3 +38,27 @@ export const AUDIO_ASSETS: Record<string, AudioAsset> = {
   music: { file: RESOLVED_ASSETS.music },
   pickup: { file: RESOLVED_ASSETS.pickup },
 };
+
+// ---------------------------------------------------------------------------
+// UI assets (drop-in): anything in assets-src/ui is copied to public/assets/ui
+// and listed in ASSET_FILES.ui. Item art for the inventory tiles follows the
+// naming contract `<id>.shape.svg` (single-colour 2-D silhouette, used as a
+// CSS mask) and `<id>.icon.svg` (full-colour icon). Dropping a file in and
+// re-scanning is enough — no code change required (mods may also register art
+// at runtime via src/inventory/art.ts).
+// ---------------------------------------------------------------------------
+
+export const UI_BASE_URL = `${import.meta.env.BASE_URL}assets/ui`;
+
+/** Absolute URL of a UI asset by its catalog name, or null when absent. */
+export function resolveUiAsset(name: string): string | null {
+  return ASSET_FILES.ui.includes(name) ? `${UI_BASE_URL}/${name}` : null;
+}
+
+/** Resolved inventory-tile art for an item id (shape = silhouette, icon = colour). */
+export function itemArtFor(id: string): { shape: string | null; icon: string | null } {
+  return {
+    shape: resolveUiAsset(`${id}.shape.svg`),
+    icon: resolveUiAsset(`${id}.icon.svg`),
+  };
+}

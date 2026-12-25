@@ -1,6 +1,6 @@
 import type { InputState } from '../sim/protocol.ts';
 import type { EntitySnapshot } from '../sim/types.ts';
-import type { HeldSummary } from '../sim/items.ts';
+import type { HeldSummary, Slot } from '../sim/items.ts';
 import type { WorldState } from '../sim/world.ts';
 
 /** Client → host: a player's input for the authoritative world. */
@@ -32,6 +32,12 @@ export interface NetTextUp {
   k: 'txt';
   to: 'all' | number;
   body: string;
+}/** Client → host: move an item between inventory slots (IM drag & drop). */
+export interface NetInvMove {
+  k: 'inv';
+  playerId: number;
+  from: Slot;
+  to: Slot;
 }
 
 /** Host → peers: a stamped chat line (public or to one player's peer). */
@@ -51,4 +57,4 @@ export interface NetState {
   state: WorldState;
 }
 
-export type WireMessage = NetInput | NetSnapshot | NetAssign | NetState | NetTextUp | NetChat;
+export type WireMessage = NetInput | NetSnapshot | NetAssign | NetState | NetTextUp | NetChat | NetInvMove;

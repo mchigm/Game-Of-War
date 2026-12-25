@@ -117,7 +117,7 @@ export function stateChecksum(world: World): string {
   // Inventory + held-item state machine (slot contents, uses, phase, timers).
   for (const inv of s.inventories ?? []) {
     push32(bytes, inv.playerId);
-    for (const slot of ['primary', 'secondary', 'special'] as const) {
+    for (const slot of ['primary', 'secondary', 'special', 'alternative'] as const) {
       const inst = inv.slots[slot];
       if (!inst) {
         push32(bytes, 0);

@@ -5,7 +5,7 @@
 export const ASSET_FILES: { audio: string[]; models: string[]; ui: string[]; maps: string[] } = {
   audio: ["adventure.mp3", "legacy_music.wav", "legacy_music_bass.wav", "legacy_music_melody.wav", "pickup.wav"],
   models: ["enemy.gltf", "item.gltf", "player.gltf"],
-  ui: ["hud-atlas.png"],
+  ui: ["ak47.icon.svg", "ak47.shape.svg", "hud-atlas.png"],
   maps: ["demo.gowmap", "sample.gowmap"],
 };
 

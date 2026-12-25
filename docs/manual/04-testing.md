@@ -5,7 +5,7 @@
 - **Vitest** in the **`node` environment** (no jsdom installed). Tests live next to code as
   `*.test.ts`; `vite.config.ts` sets `test.include = ['src/**/*.test.ts']`.
 - Commands: `pnpm test` (all), `pnpm vitest run <file>` (one), `pnpm test:watch`.
-- **262 tests across 47 files** (as of the current commit).
+- **281 tests across 49 files** (as of the current commit).
 
 ## What each test file proves
 
@@ -14,7 +14,9 @@
 | `core/rng.test.ts` | `mulberry32` determinism + range |
 | `sim/tick.test.ts` | fixed-step `TickClock` accumulation |
 | `sim/world.test.ts` | determinism, forward movement, pickup scoring, multi-player control |
-| `sim/items.test.ts` | item defs + bag rules (`too-big`/`too-heavy`/`full`), draw/holster state machine, Q toggle + Tab cycle (holster→draw swap), LMB hold/cancel/use timing, Space special gating + heal/consume, after-special holster vs restore, per-player isolation, mid-draw `WorldState` round-trip, lockstep checksum sensitivity |
+| `sim/items.test.ts` | item defs + bag rules (`too-big`/`too-heavy`/`full`), draw/holster state machine, Q toggle + Tab cycle (holster→draw swap), LMB hold/cancel/use timing, Space special gating + heal/consume, after-special holster vs restore, per-player isolation, mid-draw `WorldState` round-trip, lockstep checksum sensitivity, `moveInventoryItem` move/swap/reject/re-holster, alternative slot + instance stats round-trip |
+| `inventory/slots.test.ts` | slot registry (hand/supplementary/application + carriers), pane rows, carrier-derived active slots (coat off), `canPlaceIn` hand-slot rules + mod placement policy hook |
+| `inventory/inspection.test.ts` | AK-47 ammo/barrel tiles (no heat yet), count/state/heat reveal tiers (`hot → ~°C → °C`), heat glow levels, fallbacks |
 | `text/parse.test.ts` | `#`/`@`/chat mode parsing, target resolution (`all`/slots/group reserved), mode previews, token ranges |
 | `text/autocomplete.test.ts` | command/argument/key/value completion, `@` roster targets, `!` events, caret-range replacement, null for plain chat |
 | `text/commands.test.ts` | CLI registry, help/echo/whoami/players/clear, `#set/#get/#unset/#reset` never persist |
@@ -36,7 +38,7 @@
 | `world/sector.test.ts` | `sectorIdFor`, `sectorsNear` |
 | `world/gossip.test.ts` | two-node divergence converges (counter sums) |
 | `world/anchor.test.ts` | 3-peer convergence, anchor/seed survival, offline play + resync |
-| `assets/manifest.test.ts` | manifest files exist on disk + service-worker precache sync |
+| `assets/manifest.test.ts` | manifest files exist on disk + service-worker precache sync + item-art (`<id>.shape/icon.svg`) resolution |
 
 ## What is NOT unit-tested (browser-only, manually checked)
 

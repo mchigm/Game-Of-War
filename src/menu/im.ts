@@ -117,6 +117,11 @@ export function isImOpen(): boolean {
   return open;
 }
 
+/** Id of the currently active IM tab (null while the IM is closed). */
+export function activeImTabId(): string | null {
+  return open ? activeTab.id : null;
+}
+
 /** Re-render the pane (tabs + content + functions) — used after settings resets. */
 export function refreshIm(): void {
   refresh();

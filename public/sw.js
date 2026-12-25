@@ -21,6 +21,8 @@ const PRECACHE = [
   `${BASE}assets/models/item.gltf`,
   `${BASE}assets/audio/adventure.mp3`,
   `${BASE}assets/audio/pickup.wav`,
+  `${BASE}assets/ui/ak47.icon.svg`,
+  `${BASE}assets/ui/ak47.shape.svg`,
   `${BASE}assets/ui/hud-atlas.png`,
   /* PRECACHE_ASSETS_END */
 ];

@@ -71,6 +71,13 @@ Tab completes, ↑/↓ browse. `#set` tunes settings for the session only (never
 `#reset` restores, or it resets on a new game). Optional quick-toggle keys:
 Settings → Quick toggles (all disabled by default — you assign them).
 
+**Inventory** (IM → Items): 4×4 grid — hand slots (Primary/Secondary/Special/
+Alternative), vest supplementary slots and carrier application slots. Filled slots
+show dynamic item tiles (side-view silhouette + colour icon, description, inspection
+tiles revealed on hover/click); drag items between hand slots. The AK-47 is the
+current testing-only placeholder. Backpack contents and ground pickups are reserved
+(issues #16/#13).
+
 ## Keeping the manual fresh
 
 A **pre-commit hook** (`simple-git-hooks` → `node tools/check-manual.mjs`) warns when a

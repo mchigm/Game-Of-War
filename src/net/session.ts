@@ -2,7 +2,7 @@ import { joinRoom } from 'trystero';
 import type { MessageAction, Room } from 'trystero';
 import { electHost } from './election.ts';
 import { buildTrysteroConfig, NET_CONFIG } from './config.ts';
-import type { NetAssign, NetChat, NetInput, NetSnapshot, NetState, NetTextUp } from './messages.ts';
+import type { NetAssign, NetChat, NetInput, NetInvMove, NetSnapshot, NetState, NetTextUp } from './messages.ts';
 import type { InputState } from '../sim/protocol.ts';
 import type { ReplicationMessage, ReplicationTransport } from './transport.ts';
 import type { GossipMessage, GossipTransport } from '../world/gossip.ts';
@@ -41,6 +41,7 @@ export class MatchSession {
   private readonly stateAction: MessageAction<NetState>;
   private readonly textAction: MessageAction<NetTextUp>;
   private readonly chatAction: MessageAction<NetChat>;
+  private readonly invAction: MessageAction<NetInvMove>;
   private readonly peers = new Set<string>();
   private readonly callbacks: MatchCallbacks;
   private hostValue: string;
@@ -57,6 +58,7 @@ export class MatchSession {
     stateAction: MessageAction<NetState>,
     textAction: MessageAction<NetTextUp>,
     chatAction: MessageAction<NetChat>,
+    invAction: MessageAction<NetInvMove>,
     callbacks: MatchCallbacks,
   ) {
     this.room = room;
@@ -70,6 +72,7 @@ export class MatchSession {
     this.stateAction = stateAction;
     this.textAction = textAction;
     this.chatAction = chatAction;
+    this.invAction = invAction;
     this.callbacks = callbacks;
     this.hostValue = selfId;
 
@@ -107,6 +110,7 @@ export class MatchSession {
       room.makeAction<NetState>('state'),
       room.makeAction<NetTextUp>('text'),
       room.makeAction<NetChat>('chat'),
+      room.makeAction<NetInvMove>('inv'),
       callbacks,
     );
   }
@@ -180,6 +184,15 @@ export class MatchSession {
 
   onChat(handler: (chat: NetChat) => void): void {
     this.chatAction.onMessage((data) => handler(data));
+  }
+
+  /** Client → host: inventory item move (IM drag & drop). */
+  sendInvMove(up: NetInvMove): void {
+    void this.invAction.send(up, { target: this.hostValue });
+  }
+
+  onInvMove(handler: (peerId: string, up: NetInvMove) => void): void {
+    this.invAction.onMessage((data, context) => handler(context.peerId, data));
   }
 
   /** P3: transport adapter over the room's `repl` action. */

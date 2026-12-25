@@ -11,7 +11,7 @@ import { flatMap, type MapDef } from "./sim/map.ts";
 import { mapToJson, unpackGowmap } from "./sim/gowmap.ts";
 import type { InputState, SnapshotMessage, WorkerOut } from "./sim/protocol.ts";
 import type { HeldSummary } from "./sim/items.ts";
-import { DEFAULT_LOADOUT, itemDef } from "./sim/items.ts";
+import { DEFAULT_LOADOUT, itemDef, type Slot } from "./sim/items.ts";
 import { TICK_MS } from "./sim/tick.ts";
 import { bindInput } from "./input.ts";
 import type { MoveState } from "./input.ts";
@@ -25,15 +25,15 @@ import { BUILTIN_TRACKS } from "./audio/playlist.ts";
 import { initMusicPlayer, type MusicPlayerUI } from "./audio/player-ui.ts";
 import { ASSET_FILES, AUDIO_ASSETS, MODEL_ASSETS } from "./assets/manifest.ts";
 import {
-  BACKPACK_HOLD_MS,
-  backpackHoldFraction,
   closeIm,
   initIm,
   isImOpen,
   toggleIm,
   refreshIm,
+  activeImTabId,
   IM_TABS,
 } from "./menu/im.ts";
+import { closeBackpack, refreshItemsPane, renderItemsPane } from "./inventory/ui.ts";
 import {
   DEFAULT_CONTROL_SETTINGS,
   DEFAULT_DEBUG_SETTINGS,
@@ -321,8 +321,16 @@ function handleIncomingText(peerId: string, up: NetTextUp): void {
   }
 }
 
-/** Room roster for `#players` and `@` completion. */
-function buildPeerRoster(): PeerInfo[] {
+/** Route an item move to the authoritative sim (worker locally/host; host via net in client mode). */
+function requestInventoryMove(from: Slot, to: Slot): void {
+  if (mode === "client" && session && selfPlayerId >= 0) {
+    session.sendInvMove({ k: "inv", playerId: selfPlayerId, from, to });
+    return;
+  }
+  worker.postMessage({ type: "inventory-move", playerId: 0, from, to });
+}
+
+/** Room roster for `#players` and `@` completion. */function buildPeerRoster(): PeerInfo[] {
   if (mode === 'host' && session) {
     const roster: PeerInfo[] = [{ playerId: 0, label: 'you (host)' }];
     for (const [peerId, slot] of slotByPeer) {
@@ -566,8 +574,6 @@ const input = bindInput({
 
 /** Quit the game: stop the loop, worker, session and audio; show the quit screen. */
 let quit = false;
-/** Items tab UI state: backpack opened via the 3.0 s press-and-hold button (session-only). */
-let backpackOpen = false;
 /** Music player HUD widget (built in start(); updated each frame). */
 let musicPlayer: MusicPlayerUI | null = null;
 /** Host/Join buttons rendered inside the Settings tab (null until opened). */
@@ -979,6 +985,12 @@ function wireSession(): void {
   session.onAssign((playerId) => {
     selfPlayerId = playerId;
   });
+  // Inventory drag & drop: clients upload moves; the host applies them.
+  session.onInvMove((_peerId, up) => {
+    if (mode === "host") {
+      worker.postMessage({ type: "inventory-move", playerId: up.playerId, from: up.from, to: up.to });
+    }
+  });
   // Text chat: host relays `txt` uploads; peers display stamped `chat` lines.
   session.onText((peerId, up) => {
     handleIncomingText(peerId, up);
@@ -1173,6 +1185,7 @@ function frame(now: number): void {
   }
   updateHud();
   updateHotbar();
+  if (isImOpen() && activeImTabId() === "items") refreshItemsPane();
   updateAudioListener();
   musicPlayer?.update();
   drawMinimap();
@@ -1231,7 +1244,7 @@ async function start(): Promise<void> {
   // while the menu is open; ←/→ arrows switch tabs). Esc/I close it.
   initIm({
     onClose() {
-      backpackOpen = false; // closing the IM stows the backpack again
+      closeBackpack(); // closing the IM stows the backpack again
     },
   });
   // Scientific calculator (IM → Calculator function).
@@ -1806,138 +1819,18 @@ async function start(): Promise<void> {
     };
   }
 
-  // Items tab: the "Inventory" section (three slots from the live snapshot)
-  // with a press-and-hold button right under it that must be held for 3.0 s to
-  // open the backpack. The backpack itself is a future feature (issue #16), so
-  // opening shows the reserved contents panel. UI state only — the sim keeps
-  // running while the IM is open; holding the mouse on the button never fires
-  // LMB item use (item controls are suspended while the IM is open).
+  // Items tab: the inventory grid (hand / supplementary / application slots)
+  // with dynamic item tiles, drag & drop between hand slots, inspection tiles
+  // and the hold-to-open backpack section (contents: issue #16). UI only —
+  // item moves are sent as commands to the authoritative worker (or the host
+  // in client mode); the pane refreshes from the snapshot stream.
   const itemsTab = IM_TABS.find((t) => t.id === "items");
   if (itemsTab) {
     itemsTab.render = (panel) => {
-      const draw = (): void => {
-        panel.textContent = "";
-
-        const heading = document.createElement("p");
-        heading.textContent = "Inventory";
-        heading.style.cssText = "font-weight:600;margin:0;";
-        panel.appendChild(heading);
-
-        const h = selfHeld();
-        for (const [slot, label] of [
-          ["primary", "Primary"],
-          ["secondary", "Secondary"],
-          ["special", "Special"],
-        ] as const) {
-          const row = document.createElement("p");
-          const defId = h?.slots[slot];
-          const def = defId ? itemDef(defId) : undefined;
-          const marks: string[] = [];
-          if (h && slot === h.selected) marks.push("selected");
-          if (h && slot === h.drawn) {
-            marks.push(h.phase === "ready" ? "drawn" : `${h.phase} ${h.phaseTicks}`);
-          }
-          row.textContent = `${label}: ${def ? def.name : "—"}${marks.length ? ` (${marks.join(", ")})` : ""}`;
-          panel.appendChild(row);
-        }
-
-        if (backpackOpen) {
-          const bp = document.createElement("div");
-          bp.dataset.section = "backpack";
-          bp.style.cssText =
-            "display:flex;flex-direction:column;gap:6px;margin-top:6px;padding:6px;border:1px solid #4a5568;border-radius:4px;";
-          const bpHead = document.createElement("p");
-          bpHead.textContent = "Backpack";
-          bpHead.style.cssText = "font-weight:600;margin:0;";
-          const bpNote = document.createElement("p");
-          bpNote.textContent =
-            "Backpack open — contents are reserved for the future backpack feature (issue #16).";
-          const closeBtn = document.createElement("button");
-          closeBtn.type = "button";
-          closeBtn.textContent = "Close backpack";
-          closeBtn.addEventListener("click", () => {
-            backpackOpen = false;
-            draw();
-          });
-          bp.append(bpHead, bpNote, closeBtn);
-          panel.appendChild(bp);
-          return;
-        }
-
-        const holdBtn = document.createElement("button");
-        holdBtn.type = "button";
-        holdBtn.dataset.action = "open-backpack";
-        holdBtn.style.cssText = "margin-top:4px;";
-        const idleText = `Hold ${(BACKPACK_HOLD_MS / 1000).toFixed(1)} s to open backpack`;
-        const setLabel = (elapsed: number): void => {
-          const fraction = backpackHoldFraction(elapsed);
-          holdBtn.textContent =
-            elapsed > 0
-              ? `Opening backpack… ${(elapsed / 1000).toFixed(1)} / ${(BACKPACK_HOLD_MS / 1000).toFixed(1)} s`
-              : idleText;
-          const pct = Math.round(fraction * 100);
-          holdBtn.style.background =
-            pct > 0 ? `linear-gradient(90deg, #3b82f6 ${pct}%, #2d3748 ${pct}%)` : "";
-        };
-        setLabel(0);
-
-        let holding = false;
-        let startedAt = 0;
-        let raf = 0;
-        const stop = (): void => {
-          holding = false;
-          if (raf) cancelAnimationFrame(raf);
-          raf = 0;
-          setLabel(0);
-        };
-        const tick = (): void => {
-          if (!holding) return;
-          // Switching tab or closing the IM removes the button → cancel the hold.
-          if (!holdBtn.isConnected || !isImOpen()) {
-            stop();
-            return;
-          }
-          const elapsed = performance.now() - startedAt;
-          if (backpackHoldFraction(elapsed) >= 1) {
-            holding = false;
-            raf = 0;
-            backpackOpen = true;
-            const statusEl = document.getElementById("im-status");
-            if (statusEl) statusEl.textContent = "Backpack opened.";
-            draw();
-            return;
-          }
-          setLabel(elapsed);
-          raf = requestAnimationFrame(tick);
-        };
-        const start = (): void => {
-          if (holding) return;
-          holding = true;
-          startedAt = performance.now();
-          setLabel(0);
-          raf = requestAnimationFrame(tick);
-        };
-
-        holdBtn.addEventListener("pointerdown", (e) => {
-          if (e.button !== 0) return;
-          e.preventDefault();
-          start();
-        });
-        holdBtn.addEventListener("pointerup", stop);
-        holdBtn.addEventListener("pointerleave", stop);
-        holdBtn.addEventListener("pointercancel", stop);
-        holdBtn.addEventListener("keydown", (e) => {
-          if (e.code !== "Space" && e.code !== "Enter") return;
-          e.preventDefault();
-          if (!e.repeat) start();
-        });
-        holdBtn.addEventListener("keyup", (e) => {
-          if (e.code === "Space" || e.code === "Enter") stop();
-        });
-        holdBtn.addEventListener("blur", stop);
-        panel.appendChild(holdBtn);
-      };
-      draw();
+      renderItemsPane(panel, {
+        held: () => selfHeld(),
+        moveItem: (from, to) => requestInventoryMove(from, to),
+      });
     };
   }
 

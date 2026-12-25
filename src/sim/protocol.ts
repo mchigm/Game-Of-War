@@ -41,6 +41,14 @@ export interface InputMessage {
   input: InputState;
 }
 
+/** Move an item between inventory slots (drag & drop in the IM Items pane). */
+export interface InventoryMoveMessage {
+  type: 'inventory-move';
+  playerId: number;
+  from: Slot;
+  to: Slot;
+}
+
 export interface GetStateMessage {
   type: 'get-state';
 }
@@ -62,6 +70,7 @@ export interface ResumeMessage {
 export type WorkerIn =
   | InitMessage
   | InputMessage
+  | InventoryMoveMessage
   | GetStateMessage
   | RestoreStateMessage
   | PauseMessage

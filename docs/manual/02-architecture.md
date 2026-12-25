@@ -47,11 +47,14 @@ worker (sim.worker.ts)
   - enemies: random-walk AI (re-aims on a timer, at bounds, or when blocked).
   - pickups: any player within `PICKUP_RADIUS` scores; the item respawns on a walkable cell.
   - bounds from the map half-extents; per-player scores via `scores` map.
-  - **inventory + held items** (`src/sim/items.ts`, `World.tickInventory`): three slots
-    per player — primary, secondary, special — one item instance per slot (no stacking,
+  - **inventory + held items** (`src/sim/items.ts`, `World.tickInventory`): four hand
+    slots per player — primary, secondary, special (event-conditional) and the
+    size-limited **alternative** off-hand — one item instance per slot (no stacking,
     no counts). `ItemDef` is the single source of truth linking physics (`mass`, `bulk`,
-    `collider`), behaviour (`hold`/`bandage`, per-instance `uses`, `heal`) and model
-    (`model` + hand `anchor`). The held-item state machine is
+    `collider`), behaviour (`hold`/`bandage`, per-instance `uses`, `heal`), model
+    (`model` + hand `anchor`), allowed slots (`fitsSlot` — the AK-47 fits primary and
+    secondary), reserved add-on slots and per-instance inspection `defaultStats`.
+    The held-item state machine is
     `holstered → drawing → ready → using → recovering → holstering`, all timings in sim
     ticks. Controls are **held levels** in `InputState` (`draw` Q, `cycle` Tab, `use`
     LMB, `special` Space) — the sim detects press/hold/release itself against the
@@ -61,11 +64,15 @@ worker (sim.worker.ts)
     holds to use (releasing mid-use cancels); Space auto-draws + uses the special when
     its event condition holds (`specialEligible`, e.g. bandage `hpBelow 40`). After the
     special, the player stays holstered by default or re-draws the previous item when
-    `afterSpecial = 'restore'`. `canHold` models the three pickup rejections
-    (`too-big` → `too-heavy` → `full`) — ground pickups are a future issue, so walking
-    over the existing score pickups never adds to the inventory. Inventory + held state
-    is serialized in `WorldState` (host migration resumes mid-draw/mid-use) and feeds
-    the lockstep checksum; the snapshot carries only `HeldSummary` per player.
+    `afterSpecial = 'restore'`. `World.moveInventoryItem(playerId, from, to)` performs
+    authoritative moves/swaps between hand slots (both items must fit each other's
+    slots; touching the drawn slot re-holsters) — driven by IM drag & drop via the
+    `inventory-move` worker message / net `inv` action. `canHold` models the three
+    pickup rejections (`too-big` → `too-heavy` → `full`) — ground pickups are a future
+    issue, so walking over the existing score pickups never adds to the inventory.
+    Inventory + held state is serialized in `WorldState` (host migration resumes
+    mid-draw/mid-use) and feeds the lockstep checksum; the snapshot carries
+    `HeldSummary` per player (slot contents + instance stats).
 - Determinism: seeded `mulberry32` (`src/core/rng.ts`); same seed → identical snapshot.
 - `src/sim/gen.ts`: deterministic map generator (`generateMap`) — integer-hash value noise
   (no `Math.sin/cos`) so a future Python port matches; emits a `MapDef`.
@@ -292,15 +299,27 @@ worker (sim.worker.ts)
   (`ImTab.render` builds it lazily); tabs without one show a placeholder.
   **←/→ arrows switch tabs** while the menu is open, and opening always lands
   on the configured **default tab** (Settings → Menu; default `home`).
-- **Items tab = Inventory + backpack access**: shows the `Inventory` section
-  (Primary / Secondary / Special with item names and selected/drawn/phase marks,
-  from the snapshot's `HeldSummary`) and, right under it, a **press-and-hold
-  button that must be held for 3.0 s** to open the backpack
-  (`BACKPACK_HOLD_MS`/`backpackHoldFraction` in `src/menu/im.ts`; pointer hold
-  or focused Space/Enter). Releasing, leaving the button, switching tabs or
-  closing the IM cancels the hold. Opening reveals the reserved Backpack panel
-  (contents are future work, issue #16); closing the IM stows it again. The
-  former “Backpack & Cosmetics” tab is now **Cosmetics** (id `cosmetics`).
+- **Items tab = inventory grid + backpack access** (`src/inventory/`): a 4×4 grid —
+  hand slots (Primary / Secondary / Special / Alternative) · supplementary slots
+  (vest, shared by both hands) · application slots on their carriers (app1–3 vest,
+  app4 coat, app5 appliqué vest, app6 armbag, app7 trousers, app8 belt). Slots only
+  appear when their carrier is equipped (coat is off this stage → app4 shows
+  "not equipped"; Cosmetics toggles carriers later, issue #29). Occupied hand slots
+  render a **dynamic item tile**: item name (+ `TESTING` badge for placeholders),
+  reserved add-on slots, the 2-D side-view **silhouette shadow** (CSS mask over
+  `assets-src/ui/<id>.shape.svg`) + **full-colour icon** (`<id>.icon.svg`), the item
+  description, and **inspection tiles** (ammo `17 / 30` style on hover/click; barrel
+  state word `new/used/faulty/broken/suffocated`; heat tiles are reserved with a
+  progressive `hot → ~°C → °C` reveal and a red/orange/yellow glow). Hover/click
+  reveals; leaving or clicking again cancels. Items are **dragged between hand slots**
+  (swap when both fit); moves route to `World.moveInventoryItem`. The AK-47 is the
+  current testing placeholder (fits primary + secondary, ammo 14/14, barrel "new",
+  no heat info, no add-ons yet). Below the grid: the available-pickups placeholder
+  (issue #13) and the **press-and-hold button that must be held for 3.0 s** to open
+  the backpack (`BACKPACK_HOLD_MS`/`backpackHoldFraction` in `src/menu/im.ts`).
+  Opening reveals the reserved Backpack panel (contents are future work, issue #16);
+  closing the IM stows it again. The former “Backpack & Cosmetics” tab is now
+  **Cosmetics** (id `cosmetics`).
 - **Settings is grouped into categories** — Multiplayer, Controls, Keybinds,
   Menu, **Items**, **Text**, **Quick toggles**, Audio, View, plus reserved
   Graphics/Sound/Network/Accessibility/About

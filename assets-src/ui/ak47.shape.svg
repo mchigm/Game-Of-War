@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 70" width="220" height="70">
+  <g fill="#000000">
+    <!-- stock -->
+    <rect x="10" y="22" width="40" height="11" rx="3"/>
+    <!-- receiver -->
+    <rect x="46" y="19" width="88" height="10" rx="1"/>
+    <!-- handguard -->
+    <rect x="84" y="19" width="40" height="9"/>
+    <!-- barrel -->
+    <rect x="132" y="21" width="80" height="6"/>
+    <!-- gas tube -->
+    <rect x="116" y="14" width="52" height="4"/>
+    <!-- front sight -->
+    <rect x="196" y="12" width="5" height="9"/>
+    <!-- rear sight -->
+    <rect x="56" y="14" width="14" height="5"/>
+    <!-- grip -->
+    <polygon points="96,29 108,29 113,42 99,42"/>
+    <!-- magazine -->
+    <path d="M70,29 L90,29 C95,38 95,47 86,51 C78,53 71,47 68,39 Z"/>
+    <!-- trigger guard -->
+    <rect x="104" y="30" width="16" height="7" rx="2"/>
+  </g>
+</svg>

@@ -9,6 +9,7 @@ import {
   MODEL_ASSETS,
   MODEL_BASE_URL,
   RESOLVED_ASSETS,
+  itemArtFor,
 } from './manifest.ts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -43,6 +44,12 @@ describe('asset manifest (drop-in contract)', () => {
       const path = join(root, 'public', AUDIO_BASE_URL.replace(/^\//, ''), asset.file);
       expect(existsSync(path), `missing audio "${name}" at ${path} — run \`pnpm assets\``).toBe(true);
     }
+  });
+
+  it('resolves inventory item art from the drop-in catalog', () => {
+    expect(itemArtFor('ak47').shape).toContain('ak47.shape.svg');
+    expect(itemArtFor('ak47').icon).toContain('ak47.icon.svg');
+    expect(itemArtFor('missing')).toEqual({ shape: null, icon: null });
   });
 
   it('has unique file names and non-empty entries', () => {

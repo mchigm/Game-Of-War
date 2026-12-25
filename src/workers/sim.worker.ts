@@ -32,6 +32,8 @@ ctx.addEventListener('message', (event) => {
     timer = setInterval(step, TICK_MS);
   } else if (msg.type === 'input') {
     inputs.set(msg.playerId, msg.input);
+  } else if (msg.type === 'inventory-move') {
+    world?.moveInventoryItem(msg.playerId, msg.from, msg.to);
   } else if (msg.type === 'get-state') {
     if (world) ctx.postMessage({ type: 'state', state: world.serializeState() });
   } else if (msg.type === 'restore-state') {

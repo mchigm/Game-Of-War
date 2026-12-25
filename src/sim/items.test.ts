@@ -136,10 +136,10 @@ describe('item definitions + bag rules', () => {
 });
 
 describe('inventory + held-item state machine', () => {
-  it('starts holstered with the default loadout in three non-stacked slots', () => {
+  it('starts holstered with the default loadout in non-stacked slots', () => {
     const w = inventoryWorld();
     const h = held(w);
-    expect(h.slots).toEqual({ primary: 'rifle', secondary: 'pistol', special: 'bandage' });
+    expect(h.slots).toEqual({ primary: 'ak47', secondary: 'pistol', special: 'bandage', alternative: null });
     expect(h.selected).toBe('primary');
     expect(h.drawn).toBe('none');
     expect(h.phase).toBe('holstered');
@@ -303,7 +303,7 @@ describe('inventory + held-item state machine', () => {
     expect(['drawing', 'ready']).toContain(held(restoreWorld).phase);
     steps(restoreWorld, rifle.drawTicks + 2);
     expect(held(restoreWorld).phase).toBe('ready');
-    expect(held(restoreWorld).defId).toBe('rifle');
+    expect(held(restoreWorld).defId).toBe('ak47'); // the default primary loadout
   });
 
   it('the after-special preference can be set per tick through InputState', () => {
@@ -364,5 +364,52 @@ describe('inventory + held-item state machine', () => {
     expect(stateChecksum(a)).toBe(stateChecksum(b));
     step(a, { draw: true });
     expect(stateChecksum(a)).not.toBe(stateChecksum(b));
+  });
+
+  it('moves and swaps items between hand slots (AK-47 fits primary + secondary)', () => {
+    const w = inventoryWorld();
+    const move = (from: 'primary' | 'secondary' | 'special' | 'alternative', to: typeof from) =>
+      w.moveInventoryItem(0, from, to);
+
+    // AK-47 (primary) → secondary (pistol): a swap, since the pistol also fits primary.
+    expect(move('primary', 'secondary')).toEqual({ ok: true });
+    expect(held(w).slots).toEqual({ primary: 'pistol', secondary: 'ak47', special: 'bandage', alternative: null });
+
+    // Bandage is special-only → swap with primary is rejected.
+    expect(move('special', 'primary')).toEqual({ ok: false, reason: expect.stringContaining('not allowed') });
+    // AK-47 is primary/secondary only → the alternative slot rejects it.
+    expect(move('secondary', 'alternative')).toEqual({ ok: false, reason: expect.stringContaining('not allowed') });
+    // Moving from an empty slot fails.
+    expect(move('alternative', 'primary')).toEqual({ ok: false, reason: 'empty slot' });
+    // Moving onto itself is a no-op.
+    expect(move('primary', 'primary')).toEqual({ ok: true });
+  });
+
+  it('a move touching the drawn slot re-holsters', () => {
+    const w = inventoryWorld();
+    drawPrimary(w);
+    expect(held(w).drawn).toBe('primary');
+    expect(w.moveInventoryItem(0, 'primary', 'secondary')).toEqual({ ok: true });
+    expect(held(w).drawn).toBe('none');
+    expect(held(w).phase).toBe('holstered');
+  });
+
+  it('exposes instance stats (ammo 14/14, barrel new) in the held summary', () => {
+    const w = inventoryWorld();
+    const ak47 = held(w).instances.find((i) => i.slot === 'primary');
+    expect(ak47).toEqual({ slot: 'primary', defId: 'ak47', stats: { ammo: 14, ammoMax: 14, barrel: 'new' } });
+  });
+
+  it('round-trips the alternative slot and instance stats through WorldState', () => {
+    const a = inventoryWorld();
+    a.moveInventoryItem(0, 'primary', 'secondary');
+    const b = World.deserialize(a.serializeState(), map);
+    expect(held(b).slots).toEqual(held(a).slots);
+    expect(held(b).instances).toEqual(held(a).instances);
+    for (let i = 0; i < 10; i++) {
+      step(a);
+      step(b);
+    }
+    expect(held(b)).toEqual(held(a));
   });
 });

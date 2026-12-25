@@ -15,6 +15,7 @@ import { hitboxesFor, type Aabb, type TransformedPart } from './hitbox.ts';
 import {
   DEFAULT_LOADOUT,
   emptySlots,
+  fitsSlot,
   itemDef,
   makeInstance,
   specialEligible,
@@ -192,6 +193,11 @@ export class World {
       const player = this.entities.get(playerId);
       if (!player) continue;
       const def = this.drawnDef(inv);
+      const instances: HeldSummary['instances'] = [];
+      for (const slot of ['primary', 'secondary', 'special', 'alternative'] as const) {
+        const inst = inv.slots[slot];
+        if (inst) instances.push({ slot, defId: inst.defId, stats: { ...inst.stats } });
+      }
       out.push({
         playerId,
         selected: inv.selected,
@@ -203,11 +209,54 @@ export class World {
           primary: inv.slots.primary?.defId ?? null,
           secondary: inv.slots.secondary?.defId ?? null,
           special: inv.slots.special?.defId ?? null,
+          alternative: inv.slots.alternative?.defId ?? null,
         },
+        instances,
         specialEligible: specialEligible(this.slotDef(inv, 'special'), player.hp),
       });
     }
     return out;
+  }
+
+  /**
+   * Move an item between inventory slots (drag & drop in the IM Items pane).
+   * Authoritative: the main thread / clients send this as a command, the host's
+   * worker applies it. Swapping is allowed only when both items fit each
+   * other's slots; a move touching the drawn or selected slot re-holsters.
+   */
+  moveInventoryItem(playerId: number, from: Slot, to: Slot): { ok: true } | { ok: false; reason: string } {
+    if (from === to) return { ok: true };
+    const inv = this.inventories.get(playerId);
+    if (!inv) return { ok: false, reason: 'no inventory' };
+    const fromInst = inv.slots[from];
+    if (!fromInst) return { ok: false, reason: 'empty slot' };
+    const fromDef = itemDef(fromInst.defId);
+    if (!fromDef) return { ok: false, reason: 'unknown item' };
+
+    const toInst = inv.slots[to];
+    if (toInst) {
+      const toDef = itemDef(toInst.defId);
+      if (!toDef || !fitsSlot(fromDef, to) || !fitsSlot(toDef, from)) {
+        return { ok: false, reason: 'not allowed (slot class mismatch)' };
+      }
+      inv.slots[from] = toInst;
+      inv.slots[to] = fromInst;
+    } else {
+      if (!fitsSlot(fromDef, to)) return { ok: false, reason: 'not allowed (slot class mismatch)' };
+      inv.slots[from] = null;
+      inv.slots[to] = fromInst;
+    }
+
+    // Handled item moved (or its destination changed): stow cleanly.
+    if (inv.drawn === from || inv.drawn === to) {
+      inv.drawn = 'none';
+      inv.phase = 'holstered';
+      inv.phaseTicks = 0;
+      inv.pendingDraw = null;
+      inv.restore = null;
+      inv.autoUse = false;
+    }
+    return { ok: true };
   }
 
   step(inputs: ReadonlyMap<number, InputState>): void {

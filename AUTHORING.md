@@ -8,10 +8,24 @@ single drop-in asset folder:
 assets-src/
   audio/    ← BGM/SFX (music.*, pickup.*, adventure.mp3, legacy stems, …)
   models/   ← player/enemy/item .gltf or .glb
-  ui/       ← PNG atlases (hud-atlas.png)
+  ui/       ← PNG atlases (hud-atlas.png) + item art (see below)
   maps/     ← packed .gowmap archives (map:pack writes them here)
   pyxel/    ← editable .pyxres resources (Pyxel editor + the design sandbox)
 ```
+
+## Item art (`assets-src/ui/`)
+
+Inventory tiles resolve two per-item assets by name (no code change needed):
+
+| File | Used for |
+|---|---|
+| `<id>.shape.svg` | Single-colour 2-D **side-view silhouette** (points right, like a rifle profile). Rendered as a tinted shadow via CSS `mask-image`, so only the alpha matters. |
+| `<id>.icon.svg` | **Full-colour icon** badge shown over the silhouette. |
+
+Example: `assets-src/ui/ak47.shape.svg` + `ak47.icon.svg` (hand-drawn originals,
+CC0). Drop replacements in and run `pnpm assets` / restart `pnpm dev`; the scanner
+copies them to `public/assets/ui`, lists them in the manifest and precaches them.
+Runtime art overrides for mods: `registerItemArt` in `src/inventory/art.ts`.
 
 Drop a file in, run `pnpm assets` (or restart `pnpm dev` — the Vite plugin
 re-scans on every change and reloads), and the scanner copies it to
