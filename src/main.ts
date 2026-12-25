@@ -21,6 +21,8 @@ import type { NetSnapshot } from "./net/messages.ts";
 import { createPeerBindings, type PeerBindings } from "./net/bindings.ts";
 import { WorldGossip } from "./world/gossip.ts";
 import { audio } from "./audio/audio.ts";
+import { BUILTIN_TRACKS } from "./audio/playlist.ts";
+import { initMusicPlayer, type MusicPlayerUI } from "./audio/player-ui.ts";
 import { ASSET_FILES, AUDIO_ASSETS, MODEL_ASSETS } from "./assets/manifest.ts";
 import {
   BACKPACK_HOLD_MS,
@@ -293,6 +295,8 @@ const input = bindInput({
 let quit = false;
 /** Items tab UI state: backpack opened via the 3.0 s press-and-hold button (session-only). */
 let backpackOpen = false;
+/** Music player HUD widget (built in start(); updated each frame). */
+let musicPlayer: MusicPlayerUI | null = null;
 /** Host/Join buttons rendered inside the Settings tab (null until opened). */
 let settingsHostButton: HTMLButtonElement | null = null;
 let settingsJoinButton: HTMLButtonElement | null = null;
@@ -368,7 +372,7 @@ function updateHud(): void {
     `${keyLabel(keybindings.lean)}+${keyLabel(keybindings.lookLeft)}${keyLabel(keybindings.lookRight)}${keyLabel(keybindings.lookUp)}${keyLabel(keybindings.lookDown)} lean · ` +
     `${keyLabel(keybindings.sprint)} sprint · ${keyLabel(keybindings.camera)} camera · ` +
     `${keyLabel(keybindings.itemDraw)} draw · ${keyLabel(keybindings.itemCycle)} cycle · LMB use · ` +
-    `${keyLabel(keybindings.itemSpecial)} special · M mute`;
+    `${keyLabel(keybindings.itemSpecial)} special · O music · M mute`;
 }
 
 const SLOT_LABEL: Record<"primary" | "secondary" | "special", string> = {
@@ -442,7 +446,7 @@ function updateDiag(): void {
   if (!diagVisible) return;
   const fps = frameEma > 0 ? Math.round(1000 / frameEma) : 0;
   const audioState = audio.isUnlocked ? (audio.isMuted ? "muted" : "on") : "locked";
-  const musicLabel = audio.customMusicName ? ` (${audio.customMusicName})` : "";
+  const musicLabel = audio.currentTitle ? ` (${audio.currentTitle})` : "";
   const assetCount =
     ASSET_FILES.audio.length + ASSET_FILES.models.length + ASSET_FILES.ui.length + ASSET_FILES.maps.length;
   diagBox.textContent =
@@ -473,14 +477,14 @@ function download(filename: string, text: string): void {
 }
 
 /**
- * Decode and play a user-supplied audio file as looped BGM. Local-only:
- * the bytes are decoded via Web Audio and never leave the device.
+ * Add a user-supplied audio file to the music playlist and play it. Local-only:
+ * the bytes are decoded via Web Audio and never leave the device (session-only).
  */
-async function playCustomTrack(file: File): Promise<void> {
-  await audio.unlock();
+async function addMusicTrack(file: File): Promise<void> {
   try {
-    await audio.playCustomMusic(file);
-    storageStatus.textContent = `Music: ${file.name} — playing (B restores built-in, M mutes).`;
+    await audio.addUserTrack(file);
+    musicPlayer?.render();
+    storageStatus.textContent = `Music: ${file.name} — added to playlist.`;
   } catch {
     storageStatus.textContent = `Music: ${file.name} could not be decoded (MP3/WAV work everywhere).`;
   }
@@ -839,6 +843,7 @@ function frame(now: number): void {
   }
   updateHud();
   updateHotbar();
+  musicPlayer?.update();
   drawMinimap();
   requestAnimationFrame(frame);
 }
@@ -863,11 +868,13 @@ async function start(): Promise<void> {
   await updateStorageStatus();
   setInterval(() => void updateStorageStatus(), 5000);
 
-  // Audio: unlock on first user gesture, then start music. Telemetry-free.
+  // Audio: unlock on first user gesture, then start the music playlist. Telemetry-free.
   audio.setFiles(Object.fromEntries(Object.entries(AUDIO_ASSETS).map(([name, asset]) => [name, asset.file])));
+  audio.initMusicPlaylist(BUILTIN_TRACKS);
   const unlockAudio = (): void => {
-    void audio.unlock().then(() => {
-      void audio.playMusic("music");
+    void audio.unlock().then(async () => {
+      await audio.preloadMusic();
+      void audio.play();
       void audio.loadSfx("pickup");
     });
     window.removeEventListener("pointerdown", unlockAudio);
@@ -898,6 +905,8 @@ async function start(): Promise<void> {
   });
   // Scientific calculator (IM → Calculator function).
   initCalc();
+  // Music player HUD widget (play/pause/next/prev/seek/shuffle/repeat/volume).
+  musicPlayer = initMusicPlayer({ onAdd: () => musicInput.click() });
 
   window.addEventListener("keydown", (e) => {
     // Don't react to keystrokes aimed at text fields (calculator input, etc.).
@@ -915,8 +924,8 @@ async function start(): Promise<void> {
     } else if (e.code === "KeyO") {
       musicInput.click(); // O: open the music file picker
     } else if (e.code === "KeyB") {
-      void audio.restoreMusic("music");
-      storageStatus.textContent = "Music: built-in track.";
+      audio.nextTrack(); // B: skip to the next track
+      musicPlayer?.render();
     }
   });
   setInterval(updateDiag, 1000);
@@ -1453,11 +1462,11 @@ async function start(): Promise<void> {
     importInput.value = "";
   });
 
-  // Custom music: pick a local MP3/WAV/OGG (or drop it anywhere) to play as
-  // looped BGM. Files are decoded locally and never uploaded.
+  // Music player: pick a local MP3/WAV/OGG (or drop it anywhere) to add to the
+  // playlist. Files are decoded locally and never uploaded (session-only).
   musicInput.addEventListener("change", () => {
     const file = musicInput.files?.[0];
-    if (file) void playCustomTrack(file);
+    if (file) void addMusicTrack(file);
     musicInput.value = "";
   });
   window.addEventListener("dragover", (e) => e.preventDefault());
@@ -1466,10 +1475,10 @@ async function start(): Promise<void> {
     const file = e.dataTransfer?.files?.[0];
     if (!file) return;
     if (!isAudioFile(file)) {
-      storageStatus.textContent = "Drop an MP3/WAV/OGG file to play it as music.";
+      storageStatus.textContent = "Drop an MP3/WAV/OGG file to add it to the playlist.";
       return;
     }
-    void playCustomTrack(file);
+    void addMusicTrack(file);
   });
 
   // URL shortcuts: #host creates a room; #join=CODE joins one.

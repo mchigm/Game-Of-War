@@ -157,7 +157,9 @@ worker (sim.worker.ts)
   2× **W** auto-sprints while W stays held; 2× **S** tip-walks backwards at the
   configured speed multiplier (default 0.4×) while S stays held.
 - Keys: WASD move (A strafes left, D strafes right — corrected base; the Settings
-  invert toggles flip either axis), Shift sprint, `V` camera, `I` menu, `Esc` close menu, `F1` diagnostics, `M` mute.
+  invert toggles flip either axis), Shift sprint, `V` camera, `I` menu, `Esc` close menu,
+  `F1` diagnostics, `O` add music, `B` next track, `M` mute. The music player (top-right
+  HUD widget) also exposes play/pause, prev/next, seek, shuffle, repeat and music volume.
 - **Inventory controls**: `Q` draw/holster the selected item (toggle), `Tab` cycle
   primary ↔ secondary, `LMB` use the drawn item (held; fixed binding — every PC has a
   left mouse button, no pointer lock needed because look stays on the arrows), `Space`

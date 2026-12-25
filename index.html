@@ -64,6 +64,23 @@
       #calc-table input { width: 52px; background: #11151b; border: 1px solid #4a5568; border-radius: 3px; color: #dfe6ee; padding: 2px 4px; font: 12px ui-monospace, monospace; }
       #calc-table button { font: 12px system-ui, sans-serif; padding: 3px 8px; border: 1px solid #4a5568; border-radius: 4px; background: #2d3748; color: #dfe6ee; cursor: pointer; }
       #calc-table p { margin: 2px 0; color: #9fb0c0; font-size: 11px; }
+      /* Music player: floating HUD widget, top-right below the always-on bar. */
+      #music-player { position: fixed; right: 12px; top: 52px; z-index: 14; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; font: 12px/1.5 system-ui, sans-serif; user-select: none; }
+      #music-pill { display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: rgba(20, 24, 30, 0.85); border: 1px solid #4a5568; border-radius: 6px; color: #dfe6ee; max-width: min(420px, 92vw); }
+      #music-pill button, #music-controls button { font: 12px system-ui, sans-serif; padding: 2px 8px; border: 1px solid #4a5568; border-radius: 4px; background: #2d3748; color: #dfe6ee; cursor: pointer; }
+      #music-pill button:hover, #music-controls button:hover { border-color: #7fd4a8; }
+      #music-controls button.active { background: #3b82f6; border-color: #3b82f6; color: #ffffff; }
+      #music-title { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      #music-time { color: #9fb0c0; font: 11px ui-monospace, monospace; white-space: nowrap; }
+      #music-panel { display: flex; flex-direction: column; gap: 8px; padding: 8px; background: rgba(20, 24, 30, 0.92); border: 1px solid #4a5568; border-radius: 6px; width: 260px; color: #dfe6ee; }
+      #music-panel[hidden] { display: none; }
+      #music-seek, #music-volume { width: 100%; accent-color: #3b82f6; }
+      #music-controls { display: flex; align-items: center; gap: 6px; }
+      #music-controls #music-volume { flex: 1; min-width: 60px; }
+      #music-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 150px; overflow-y: auto; }
+      #music-list li { padding: 3px 6px; border-radius: 4px; cursor: pointer; color: #9fb0c0; }
+      #music-list li:hover { background: #2d3748; }
+      #music-list li.active { background: #3b82f6; color: #ffffff; }
       @media (max-width: 640px) {
         #hud { font-size: 14px; left: max(8px, env(safe-area-inset-left)); top: max(8px, env(safe-area-inset-top)); }
         #storage { font-size: 13px; left: max(8px, env(safe-area-inset-left)); top: 44px; }
@@ -87,6 +104,7 @@
     <input id="music-file" type="file" accept=".mp3,.wav,.ogg,.m4a,audio/*" hidden />
     <canvas id="stage"></canvas>
     <canvas id="minimap" width="160" height="160"></canvas>
+    <div id="music-player"></div>
     <div id="im" hidden>
       <div id="im-tabs" role="tablist"></div>
       <div id="im-body">
