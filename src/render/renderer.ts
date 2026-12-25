@@ -24,6 +24,8 @@ export interface DebugBox {
   size: [number, number, number];
   /** Body yaw (radians) — rotates the wireframe box about Y. Undefined = axis-aligned. */
   yaw?: number;
+  /** Wireframe colour (0..1 RGB). Undefined = magenta. */
+  color?: [number, number, number];
 }
 
 export type RendererBackend = 'webgpu' | 'webgl2';

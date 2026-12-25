@@ -239,17 +239,20 @@ export async function createBabylonRenderer(canvas: HTMLCanvasElement): Promise<
 
   let elapsed = 0;
 
-  // Debug wireframe boxes (collision boxes) — one mesh per entity id.
+  // Debug wireframe boxes (collision box + per-part hitboxes) — one mesh per id.
   const debugBoxes = new Map<number, Mesh>();
-  let debugMaterial: StandardMaterial | null = null;
-  const ensureDebugMaterial = (): StandardMaterial => {
-    if (!debugMaterial) {
-      debugMaterial = new StandardMaterial('dbg-collision', scene);
-      debugMaterial.wireframe = true;
-      debugMaterial.emissiveColor = new Color3(0.75, 0.3, 0.9);
-      debugMaterial.disableLighting = true;
+  const debugMaterials = new Map<string, StandardMaterial>();
+  const ensureDebugMaterial = (color: [number, number, number]): StandardMaterial => {
+    const key = `${color[0]},${color[1]},${color[2]}`;
+    let mat = debugMaterials.get(key);
+    if (!mat) {
+      mat = new StandardMaterial(`dbg-${key}`, scene);
+      mat.wireframe = true;
+      mat.emissiveColor = new Color3(color[0], color[1], color[2]);
+      mat.disableLighting = true;
+      debugMaterials.set(key, mat);
     }
-    return debugMaterial;
+    return mat;
   };
 
   return {
@@ -277,9 +280,11 @@ export async function createBabylonRenderer(canvas: HTMLCanvasElement): Promise<
         let node = debugBoxes.get(b.id);
         if (!node) {
           node = MeshBuilder.CreateBox(`dbg-${b.id}`, { size: 1 }, scene);
-          node.material = ensureDebugMaterial();
+          node.material = ensureDebugMaterial(b.color ?? [0.75, 0.3, 0.9]);
           node.isPickable = false;
           debugBoxes.set(b.id, node);
+        } else {
+          node.material = ensureDebugMaterial(b.color ?? [0.75, 0.3, 0.9]);
         }
         node.scaling.set(b.size[0], b.size[1], b.size[2]);
         node.position.set(b.center[0], b.center[1], b.center[2]);

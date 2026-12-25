@@ -1140,8 +1140,9 @@ function frame(now: number): void {
             (c.min[2] + c.max[2]) / 2,
           ],
           size: [c.max[0] - c.min[0], c.max[1] - c.min[1], c.max[2] - c.min[2]],
+          color: [0.75, 0.3, 0.9], // magenta = whole-body collision box
         });
-        // Per-part hitboxes (oriented with the body; head rotates with headYaw).
+        // Per-part hitboxes (bright green, oriented with the body; head with headYaw).
         const { parts } = hitboxesFor({ x: e.x, y: e.y, z: e.z, yaw: e.yaw });
         parts.forEach((p, i) => {
           boxes.push({
@@ -1149,6 +1150,7 @@ function frame(now: number): void {
             center: p.center,
             size: [p.halfExtents[0] * 2, p.halfExtents[1] * 2, p.halfExtents[2] * 2],
             yaw: p.yaw,
+            color: [0.2, 1, 0.35], // green = per-part hitbox
           });
         });
       }

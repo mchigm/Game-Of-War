@@ -316,6 +316,7 @@ export function initText(textHost: TextHost): void {
     head.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       if ((e.target as HTMLElement).closest('#text-close')) return; // let ✕ click through
+      e.preventDefault();
       dragging = true;
       head.setPointerCapture(e.pointerId);
       const rect = windowEl.getBoundingClientRect();
@@ -346,6 +347,7 @@ export function initText(textHost: TextHost): void {
     let startY = 0;
     resize.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
+      e.preventDefault();
       resizing = true;
       resize.setPointerCapture(e.pointerId);
       const rect = windowEl.getBoundingClientRect();
