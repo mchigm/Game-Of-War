@@ -14,7 +14,7 @@
  * the listener is the camera, so sources pan as you move and turn.
  */
 
-import { cycleRepeat, next, prev, setShuffle, type QueueState, type RepeatMode } from './queue.ts';
+import { cycleRepeat, moveTrack, next, prev, setShuffle, type QueueState, type RepeatMode } from './queue.ts';
 import type { BuiltinTrack } from './playlist.ts';
 import { AUDIO_BASE_URL } from '../assets/manifest.ts';
 import {
@@ -287,6 +287,16 @@ export class AudioManager {
     this.index = idx;
     this.offset = 0;
     this.play();
+  }
+
+  /** Reorder the playlist: move the track at `from` so it ends up at index `to`. */
+  moveTrack(from: number, to: number): void {
+    const before = this.queue();
+    const after = moveTrack(before, from, to);
+    if (after === before) return; // out of range / identical — no-op
+    const byId = new Map(this.tracks.map((t) => [t.id, t] as const));
+    this.tracks = after.tracks.map((id) => byId.get(id)!);
+    this.index = after.index;
   }
 
   seek(seconds: number): void {

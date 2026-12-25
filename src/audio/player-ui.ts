@@ -124,6 +124,40 @@ export function initMusicPlayer(opts: { onAdd(): void }): MusicPlayerUI {
     render();
   });
 
+  // --- Drag-and-drop reorder: the playlist plays top-to-bottom ---
+  let draggedId: string | null = null;
+  listEl.addEventListener('dragstart', (e) => {
+    const li = (e.target as HTMLElement).closest<HTMLLIElement>('li[data-track]');
+    if (!li?.dataset.track) return;
+    draggedId = li.dataset.track;
+    li.classList.add('dragging');
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', li.dataset.track);
+    }
+  });
+  listEl.addEventListener('dragover', (e) => {
+    const li = (e.target as HTMLElement).closest<HTMLLIElement>('li[data-track]');
+    if (!li || !draggedId || li.dataset.track === draggedId) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+  });
+  listEl.addEventListener('drop', (e) => {
+    e.preventDefault();
+    const li = (e.target as HTMLElement).closest<HTMLLIElement>('li[data-track]');
+    if (!li?.dataset.track || !draggedId || li.dataset.track === draggedId) return;
+    const ids = audio.trackList().map((t) => t.id);
+    const from = ids.indexOf(draggedId);
+    const to = ids.indexOf(li.dataset.track);
+    if (from < 0 || to < 0) return;
+    audio.moveTrack(from, to);
+    render();
+  });
+  listEl.addEventListener('dragend', () => {
+    draggedId = null;
+    listEl.querySelectorAll('.dragging').forEach((el) => el.classList.remove('dragging'));
+  });
+
   // --- Media keys (Fn+media on most PC keyboards) ---
   // Detected via keydown: desktop browsers route hardware media keys to the
   // focused page as key events with the `Media*` / `AudioVolume*` codes. Volume
@@ -157,6 +191,7 @@ export function initMusicPlayer(opts: { onAdd(): void }): MusicPlayerUI {
     for (const track of audio.trackList()) {
       const li = document.createElement('li');
       li.dataset.track = track.id;
+      li.draggable = true;
       li.textContent = `${track.kind === 'user' ? '♪ ' : ''}${track.title}`;
       li.classList.toggle('active', track.id === current);
       listEl.appendChild(li);

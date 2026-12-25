@@ -48,7 +48,8 @@ automatically. `manifest.test.ts` fails if a referenced file is missing.
   (next/prev/shuffle/repeat — unit-tested); the HUD widget is `src/audio/player-ui.ts`.
 - **Player controls**: the floating widget (top-right) has play/pause, prev/next, a
   seek bar, shuffle + repeat (off → all → one), a music-only volume slider, and a track
-  list. The "Add…" button (or drag-and-drop an MP3/WAV/OGG) adds a file to the playlist;
+  list — drag tracks to reorder them (the playlist plays top-to-bottom). The "Add…"
+  button (or drag-and-drop an MP3/WAV/OGG) adds a file to the playlist;
   the keyboard's **media keys** (previous / play-pause / next / stop / volume up-down /
   mute — `src/audio/media-keys.ts`) drive transport and volume; mute is also a toggle in
   Settings → Audio. The MediaSession API mirrors metadata + playback state to the OS lock

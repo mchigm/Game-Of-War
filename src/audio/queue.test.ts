@@ -3,6 +3,7 @@ import {
   addTrack,
   createQueue,
   cycleRepeat,
+  moveTrack,
   next,
   prev,
   removeTrack,
@@ -109,5 +110,26 @@ describe('queue', () => {
     expect(cycleRepeat(s).repeat).toBe('all'); // off → all
     expect(cycleRepeat(cycleRepeat(s)).repeat).toBe('one'); // all → one
     expect(cycleRepeat(cycleRepeat(cycleRepeat(s))).repeat).toBe('off'); // one → off
+  });
+
+  describe('moveTrack', () => {
+    it('reorders the list', () => {
+      const r = moveTrack(q(['a', 'b', 'c'], 0), 2, 0); // move c to the front
+      expect(ids(r)).toEqual(['c', 'a', 'b']);
+      const s = moveTrack(q(['a', 'b', 'c'], 0), 0, 2); // move a to the end
+      expect(ids(s)).toEqual(['b', 'c', 'a']);
+    });
+
+    it('keeps the current track selected across a reorder', () => {
+      const s = moveTrack(q(['a', 'b', 'c'], 1), 0, 2); // move a after c; b stays selected
+      expect(ids(s)).toEqual(['b', 'c', 'a']);
+      expect(s.index).toBe(0); // b moved to index 0 and stays selected
+    });
+
+    it('no-ops on out-of-range or identical indices', () => {
+      expect(moveTrack(q(['a', 'b']), 0, 0)).toEqual(q(['a', 'b']));
+      expect(ids(moveTrack(q(['a', 'b']), -1, 0))).toEqual(['a', 'b']);
+      expect(ids(moveTrack(q(['a', 'b']), 0, 5))).toEqual(['a', 'b']);
+    });
   });
 });

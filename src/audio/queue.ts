@@ -54,6 +54,21 @@ export function selectTrack(s: QueueState, id: string): QueueState {
   return { ...s, index: idx };
 }
 
+/**
+ * Move the track at `from` so it ends up at index `to` (drag-and-drop reorder).
+ * The current track stays selected: its index is re-anchored to the same id.
+ * No-op (same state) when the indices are out of range or `from === to`.
+ */
+export function moveTrack(s: QueueState, from: number, to: number): QueueState {
+  if (from === to || from < 0 || to < 0 || from >= s.tracks.length || to >= s.tracks.length) return s;
+  const tracks = [...s.tracks];
+  const currentId = s.index >= 0 && s.index < tracks.length ? tracks[s.index] : undefined;
+  const [moved] = tracks.splice(from, 1);
+  tracks.splice(to, 0, moved!);
+  const index = currentId !== undefined ? tracks.indexOf(currentId) : s.index;
+  return { ...s, tracks, index };
+}
+
 /** Random index that differs from `current`, or `current` for a single-track queue. */
 function shuffledIndex(s: QueueState, rand: () => number): number {
   if (s.tracks.length <= 1) return s.index;
