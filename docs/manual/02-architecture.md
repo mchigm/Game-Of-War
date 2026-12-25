@@ -104,9 +104,9 @@ worker (sim.worker.ts)
   oriented footprint; `World.hitboxesForEntity(id)` exposes each entity's parts + box.
   Settings → Debug → **Show collision boxes** (or the `#hitbox` Text command)
   renders wireframes via `Renderer.setDebugBoxes`: the whole-body collision box
-  **plus the per-part hitboxes** (legs/body/neck/head/arms as oriented boxes —
-  `DebugBox` carries a `yaw` so each part follows the body, and the head follows
-  the view).
+  (magenta) **plus the per-part hitboxes** (legs/body/neck/head/arms as oriented
+  boxes, bright green — `DebugBox` carries a `yaw` and `color`, so each part
+  follows the body and the head follows the view).
 
 - `Renderer` interface: `{ backend, setMap(map), resize, render(frame), dispose }`.
 - `babylon-scene.ts` — the only active renderer:
