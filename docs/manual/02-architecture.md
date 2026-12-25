@@ -249,9 +249,14 @@ worker (sim.worker.ts)
   settings to defaults and re-renders the pane). Items → After special chooses
   `holster` (default) or `restore`, stored locally as `ItemSettings`. A **category nav sits on the right**:
   scrolling the sections highlights the current category, and clicking a nav
-  item smooth-jumps to that section. Keybinds rebind all gameplay keys (click
-  a binding → press the new key, Esc cancels; persisted and read live by
-  `src/input.ts`) — the **HUD key hint** reflects the live bindings too.
+  item smooth-jumps to that section. Keybinds rebind all gameplay keys. On **PC** the
+  Keybinds section shows an **"Open keyboard map…"** button that pops up a visual
+  keyboard (`src/settings/keyboard-map.ts`): hover a key to see its action, click a
+  bound key to rebind (next keydown), with real key caps read from
+  `navigator.keyboard.getLayoutMap()` (falls back to `KeyboardEvent.code`; the browser
+  exposes only the active layout, so per-device selection isn't available). On touch
+  the flat action list is kept instead. Bindings persist and are read live by
+  `src/input.ts` — the **HUD key hint** reflects the live bindings too.
 - The always-on **top-right bar** keeps **Export save / Import save / Quit game**
   (Quit game tears the game down: worker terminated, session left, loop stopped,
   audio stopped, "Game closed" screen). The bar sits above the IM pane

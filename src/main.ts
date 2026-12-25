@@ -64,6 +64,7 @@ import {
 import { collisionBoxFor } from "./sim/hitbox.ts";
 import type { DebugBox } from "./render/renderer.ts";
 import { initCalc } from "./calc/ui.ts";
+import { isTouchDevice, openKeyboardMap } from "./settings/keyboard-map.ts";
 import { createOp } from "./world/crdt.ts";
 import { importPublicKey, signPayload } from "./storage/identity.ts";
 import { createNetworkMonitor, createReplicationGuard } from "./net/network.ts";
@@ -1129,6 +1130,25 @@ async function start(): Promise<void> {
         ['itemCycle', 'Cycle item slot'],
         ['itemSpecial', 'Use special item'],
       ];
+
+      // PC: show a visual keyboard map instead of the flat list (popup modal).
+      if (!isTouchDevice()) {
+        const openBtn = document.createElement("button");
+        openBtn.type = "button";
+        openBtn.textContent = "Open keyboard map…";
+        openBtn.addEventListener("click", () => {
+          void openKeyboardMap(keybindings, (next) => {
+            Object.assign(keybindings, next);
+            saveKeybindings(keybindings);
+          });
+        });
+        kbSec.appendChild(openBtn);
+        const mapHint = document.createElement("p");
+        mapHint.textContent =
+          "Hover a key to see its action, click a bound key to rebind. (Mobile/touch keeps the list below.)";
+        kbSec.appendChild(mapHint);
+      }
+
       for (const [action, label] of KEYBIND_ROWS) {
         const row = document.createElement("label");
         row.style.cssText =
