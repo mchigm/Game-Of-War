@@ -192,8 +192,8 @@ worker (sim.worker.ts)
 
 ## Calculator (`src/calc`)
 
-- Opened from the integrated menu (**Calculator** function — replaced the Text
-  slot). A **draggable** modal scientific calculator with a **3-line display**
+- Opened from the integrated menu (**Calculator** function). A **draggable** modal
+  scientific calculator with a **3-line display**
   (mode, expression input, live result), **arrow-key cursor control**, number-key
   typing, and **graphical buttons**. Closing it releases focus, so the IM and
   game hotkeys keep working.
@@ -224,6 +224,46 @@ worker (sim.worker.ts)
   overall × pressed key). Persisted in localStorage (sanitized on load, no
   telemetry). Configured in the Settings tab → Controls / View.
 
+## Text window (`src/text`)
+
+- Opened from the integrated menu (**Text** function — a launch action: it closes
+  the IM and opens the Text window focused; the window stays usable when the IM
+  is closed, like the calculator). One draggable window for **chat, the `#` CLI
+  and `@` targets** with a bounded session log (~200 lines) and sent-history
+  (↑/↓ recall). Typing captures the keyboard (existing `INPUT` guards), so
+  gameplay keys never fire while the input is focused; clicking the canvas
+  defocuses it.
+- **Modes** (pure parser `src/text/parse.ts`): plain text → chat to the default
+  destination; `#…` → command/CLI (never leaves as chat); `@<target> <message>`
+  → target mode. Targets: `all`/`public` (broadcast), `0–9` (player slot),
+  `group:` (reserved — issue #17); a payload starting with `!` is a special-event
+  hook (catalogue is future work). The input's left **mode chip** + placeholder
+  always show where the line will go before Enter.
+- **Autocomplete** (pure `src/text/autocomplete.ts`): progressive Tab completion
+  for command names, per-command arguments (item ids, slots, setting keys),
+  boolean/enum setting values, `@` targets from the live roster and `!` events;
+  ↑/↓ browse, Enter accepts only after browsing (otherwise sends), Esc dismisses,
+  clicking accepts.
+- **Chat transport** (host-relayed, star topology): clients upload `NetTextUp`
+  over the room's `text` action; the host stamps `from` (player slot or
+  spectator) and relays `NetChat` — broadcast to all peers for `all`, to the
+  target player's peer for direct slots (pure routing in
+  `src/net/text-router.ts`). Local single-player mode just echoes to the log.
+- **`#` CLI** (`src/text/commands.ts`): `help`, `clear`, `echo`, `whoami`,
+  `players`, plus **session-only settings tuning** — `settings [filter]`, `get`,
+  `set`, `unset`, `reset`. `#set` mutates the live settings objects via the
+  typed registry (`src/settings/registry.ts`) and records the override; it never
+  writes localStorage, and everything resets to saved values on a new game
+  (`postInit`) or via `#reset`. The Settings pane shows the effective values and
+  a **“Session overrides (N)” banner** with a reset button.
+- **Quick toggles** (Settings → Quick toggles): optional convenience keys —
+  **all disabled by default**; the user assigns a key per action (Assign →
+  press key, Esc cancels; Clear disables; conflicts with gameplay keys and
+  other toggles are rejected). Actions: **Toggle Text window**, **Music: add
+  track** (the old `O`), **Music: mute** (the old `M`), **Music: next track**
+  (the old `B`), **Music: play/pause**. Persisted in localStorage under
+  `netinfantry.quickToggles`.
+
 ## Integrated menu (IM) (`src/menu`)
 
 - `I` expands the top pane — **the game keeps running**: movement (WASD) still
@@ -234,7 +274,7 @@ worker (sim.worker.ts)
 - Layout is **table-style**: a horizontal **tab bar** across the top (six tabs:
   Map, Action, Home, Items, Cosmetics, Settings) is the header row;
   the vertical **function list** (ten fixed functions: Select/Deselect ALL,
-  Quit game, Calculator, Console, Select, Expand, and four reserved slots) is the left
+  Quit game, Calculator, Text, Select, Expand, and four reserved slots) is the left
   header column; each tab's **content panel** fills the body cell
   (`ImTab.render` builds it lazily); tabs without one show a placeholder.
   **←/→ arrows switch tabs** while the menu is open, and opening always lands
@@ -249,10 +289,13 @@ worker (sim.worker.ts)
   (contents are future work, issue #16); closing the IM stows it again. The
   former “Backpack & Cosmetics” tab is now **Cosmetics** (id `cosmetics`).
 - **Settings is grouped into categories** — Multiplayer, Controls, Keybinds,
-  Menu, **Items**, Audio, View, plus reserved Graphics/Sound/Network/Accessibility/About
-  and **Reset** (restores view, movement, keybinds, menu, item, debug and control
-  settings to defaults and re-renders the pane). Items → After special chooses
-  `holster` (default) or `restore`, stored locally as `ItemSettings`. A **category nav sits on the right**:
+  Menu, **Items**, **Text**, **Quick toggles**, Audio, View, plus reserved
+  Graphics/Sound/Network/Accessibility/About
+  and **Reset** (restores view, movement, keybinds, menu, item, text, quick-toggle,
+  debug and control settings to defaults and re-renders the pane). Items → After special chooses
+  `holster` (default) or `restore`, stored locally as `ItemSettings`. Text sets the
+  chat default destination (public / direct player #). Quick toggles assign the
+  optional convenience keys. A **category nav sits on the right**:
   scrolling the sections highlights the current category, and clicking a nav
   item smooth-jumps to that section. Keybinds rebind all gameplay keys. On **PC** the
   Keybinds section shows an **"Open keyboard map…"** button that pops up a visual
@@ -270,7 +313,7 @@ worker (sim.worker.ts)
   registry — mods may add tabs; the ten functions in `IM_FUNCTIONS` are a
   **fixed** contract that behaviour packs tune per tab via `handlers` (a `'*'`
   wildcard runs on every tab). Unimplemented functions show a "reserved" status;
-  tracking issues are filed on GitHub (IM: Text/chat, Console, Select
+  tracking issues are filed on GitHub (IM: Select
   drag-rectangle, Expand contextual menu, per-tab Select All, slots 7–10,
   multiplayer pause semantics).
 

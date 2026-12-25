@@ -7,6 +7,8 @@ import {
   DEFAULT_ITEM_SETTINGS,
   DEFAULT_KEYBINDINGS,
   DEFAULT_MOVEMENT_SETTINGS,
+  DEFAULT_QUICK_TOGGLES,
+  DEFAULT_TEXT_SETTINGS,
   DEFAULT_VIEW_SETTINGS,
   keyLabel,
   loadControlSettings,
@@ -15,13 +17,19 @@ import {
   loadItemSettings,
   loadKeybindings,
   loadMovementSettings,
+  loadQuickToggles,
+  loadTextSettings,
   loadViewSettings,
+  QUICK_TOGGLE_IDS,
+  QUICK_TOGGLE_LABELS,
   sanitizeControlSettings,
   sanitizeDebugSettings,
   sanitizeImSettings,
   sanitizeItemSettings,
   sanitizeKeybindings,
   sanitizeMovementSettings,
+  sanitizeQuickToggles,
+  sanitizeTextSettings,
   sanitizeViewSettings,
 } from './settings.ts';
 
@@ -110,7 +118,6 @@ describe('item settings', () => {
   it('defaults to holstering after the special', () => {
     expect(DEFAULT_ITEM_SETTINGS.afterSpecial).toBe('holster');
   });
-
   it('sanitizes unknown after-special values to holster', () => {
     expect(sanitizeItemSettings({ afterSpecial: 'restore' }).afterSpecial).toBe('restore');
     expect(sanitizeItemSettings({ afterSpecial: 'bogus' }).afterSpecial).toBe('holster');
@@ -200,5 +207,58 @@ describe('movement settings', () => {
     const loaded = loadMovementSettings(valid);
     expect(loaded.invertForwardBack).toBe(true);
     expect(loaded.sensitivity.forward).toBe(1.5);
+  });
+});
+
+describe('text settings', () => {
+  it('defaults to public chat with direct target player 1', () => {
+    expect(DEFAULT_TEXT_SETTINGS).toEqual({ defaultTarget: 'public', defaultDirectTarget: 1 });
+  });
+
+  it('sanitizes target and clamps the direct player slot', () => {
+    expect(sanitizeTextSettings({ defaultTarget: 'direct', defaultDirectTarget: 7 })).toEqual({
+      defaultTarget: 'direct',
+      defaultDirectTarget: 7,
+    });
+    expect(sanitizeTextSettings({ defaultTarget: 'bogus' }).defaultTarget).toBe('public');
+    expect(sanitizeTextSettings({ defaultDirectTarget: 99 }).defaultDirectTarget).toBe(9);
+    expect(sanitizeTextSettings({ defaultDirectTarget: -5 }).defaultDirectTarget).toBe(0);
+    expect(sanitizeTextSettings({ defaultDirectTarget: 'x' }).defaultDirectTarget).toBe(1);
+  });
+
+  it('loads defaults when storage is broken, values when valid', () => {
+    const broken = { getItem: () => { throw new Error('denied'); }, setItem: () => undefined } as unknown as Storage;
+    expect(loadTextSettings(broken).defaultTarget).toBe('public');
+    const valid = {
+      getItem: () => JSON.stringify({ defaultTarget: 'direct', defaultDirectTarget: 3 }),
+      setItem: () => undefined,
+    } as unknown as Storage;
+    expect(loadTextSettings(valid)).toEqual({ defaultTarget: 'direct', defaultDirectTarget: 3 });
+  });
+});
+
+describe('quick toggles', () => {
+  it('defaults to every quick toggle disabled (null)', () => {
+    expect(Object.values(DEFAULT_QUICK_TOGGLES).every((v) => v === null)).toBe(true);
+    expect(QUICK_TOGGLE_IDS).toHaveLength(5);
+    expect(QUICK_TOGGLE_LABELS.text).toContain('Text');
+  });
+
+  it('sanitizes: known string codes kept, garbage dropped', () => {
+    const s = sanitizeQuickToggles({ text: 'Digit2', musicMute: 'KeyM', bogus: 'x', text2: 42 });
+    expect(s.text).toBe('Digit2');
+    expect(s.musicMute).toBe('KeyM');
+    expect(s.musicNext).toBeNull();
+  });
+
+  it('loads defaults when storage is broken, values when valid', () => {
+    const broken = { getItem: () => { throw new Error('denied'); }, setItem: () => undefined } as unknown as Storage;
+    expect(loadQuickToggles(broken).text).toBeNull();
+    const valid = {
+      getItem: () => JSON.stringify({ text: 'KeyT' }),
+      setItem: () => undefined,
+    } as unknown as Storage;
+    expect(loadQuickToggles(valid).text).toBe('KeyT');
+    expect(loadQuickToggles(valid).musicAdd).toBeNull();
   });
 });
