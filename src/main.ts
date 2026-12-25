@@ -372,7 +372,7 @@ function updateHud(): void {
     `${keyLabel(keybindings.lean)}+${keyLabel(keybindings.lookLeft)}${keyLabel(keybindings.lookRight)}${keyLabel(keybindings.lookUp)}${keyLabel(keybindings.lookDown)} lean · ` +
     `${keyLabel(keybindings.sprint)} sprint · ${keyLabel(keybindings.camera)} camera · ` +
     `${keyLabel(keybindings.itemDraw)} draw · ${keyLabel(keybindings.itemCycle)} cycle · LMB use · ` +
-    `${keyLabel(keybindings.itemSpecial)} special · B next track`;
+    `${keyLabel(keybindings.itemSpecial)} special`;
 }
 
 const SLOT_LABEL: Record<"primary" | "secondary" | "special", string> = {
@@ -919,9 +919,6 @@ async function start(): Promise<void> {
     } else if (e.code === "F1") {
       diagVisible = !diagVisible;
       diagBox.style.display = diagVisible ? "block" : "none";
-    } else if (e.code === "KeyB") {
-      audio.nextTrack(); // B: skip to the next track
-      musicPlayer?.render();
     }
   });
   setInterval(updateDiag, 1000);

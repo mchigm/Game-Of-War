@@ -158,9 +158,9 @@ worker (sim.worker.ts)
   configured speed multiplier (default 0.4×) while S stays held.
 - Keys: WASD move (A strafes left, D strafes right — corrected base; the Settings
   invert toggles flip either axis), Shift sprint, `V` camera, `I` menu, `Esc` close menu,
-  `F1` diagnostics, `B` next track. The music player (top-right HUD widget) exposes
-  play/pause, prev/next, seek, shuffle, repeat and music volume; mute is a toggle in
-  Settings → Audio.
+  `F1` diagnostics. The music player (top-right HUD widget) exposes play/pause, prev/next,
+  seek, shuffle, repeat and music volume; the keyboard's media keys (previous / play-pause
+  / next / stop / volume up-down / mute) drive it too, and mute is a toggle in Settings → Audio.
 - **Inventory controls**: `Q` draw/holster the selected item (toggle), `Tab` cycle
   primary ↔ secondary, `LMB` use the drawn item (held; fixed binding — every PC has a
   left mouse button, no pointer lock needed because look stays on the arrows), `Space`

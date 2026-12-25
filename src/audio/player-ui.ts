@@ -2,11 +2,13 @@
  * Music player HUD widget — a compact, collapsible floating bar (built into
  * the `#music-player` div in `index.html`). Renders the playlist, transport
  * controls, a seek bar, shuffle/repeat toggles and a music-only volume slider,
- * and mirrors state to the OS via the MediaSession API (local-only, no
- * telemetry). All state is session-only (no persistence).
+ * responds to the keyboard's Fn/media keys (previous / play-pause / next /
+ * stop / volume), and mirrors metadata + playback state to the OS via the
+ * MediaSession API (local-only, no telemetry). All state is session-only.
  */
 
-import { audio } from './audio.ts';
+import { audio, MUSIC_VOLUME_STEP } from './audio.ts';
+import { mediaActionFor, mediaActionRepeats, type MediaAction } from './media-keys.ts';
 
 export interface MusicPlayerUI {
   /** Cheap per-frame refresh of title, time and seek position. */
@@ -122,22 +124,32 @@ export function initMusicPlayer(opts: { onAdd(): void }): MusicPlayerUI {
     render();
   });
 
-  // --- MediaSession: OS media keys / lock-screen controls (local-only) ---
-  if ('mediaSession' in navigator) {
-    try {
-      navigator.mediaSession.setActionHandler('play', () => {
-        if (!audio.isPlaying) audio.play();
-      });
-      navigator.mediaSession.setActionHandler('pause', () => audio.pause());
-      navigator.mediaSession.setActionHandler('previoustrack', () => audio.prevTrack());
-      navigator.mediaSession.setActionHandler('nexttrack', () => audio.nextTrack());
-      navigator.mediaSession.setActionHandler('seekto', (details) => {
-        if ('seekTime' in details && typeof details.seekTime === 'number') audio.seek(details.seekTime);
-      });
-    } catch {
-      // MediaSession unavailable/blocked — the on-screen controls still work.
+  // --- Media keys (Fn+media on most PC keyboards) ---
+  // Detected via keydown: desktop browsers route hardware media keys to the
+  // focused page as key events with the `Media*` / `AudioVolume*` codes. Volume
+  // keys repeat while held; the transport keys fire once.
+  const applyMediaAction = (action: MediaAction): void => {
+    switch (action) {
+      case 'previous': audio.prevTrack(); break;
+      case 'playPause': audio.togglePlay(); break;
+      case 'play': if (!audio.isPlaying) audio.play(); break;
+      case 'pause': audio.pause(); break;
+      case 'next': audio.nextTrack(); break;
+      case 'stop': audio.stop(); break;
+      case 'mute': audio.setMuted(!audio.isMuted); break;
+      case 'volumeDown': audio.adjustMusicVolume(-MUSIC_VOLUME_STEP); break;
+      case 'volumeUp': audio.adjustMusicVolume(MUSIC_VOLUME_STEP); break;
     }
-  }
+    render();
+  };
+
+  window.addEventListener('keydown', (e) => {
+    const action = mediaActionFor(e.code);
+    if (!action) return;
+    if (e.repeat && !mediaActionRepeats(action)) return;
+    e.preventDefault(); // keep the browser's own media handling from double-firing
+    applyMediaAction(action);
+  });
 
   function render(): void {
     listEl.textContent = '';
