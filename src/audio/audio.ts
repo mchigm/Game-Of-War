@@ -13,6 +13,9 @@ import { cycleRepeat, next, prev, setShuffle, type QueueState, type RepeatMode }
 import type { BuiltinTrack } from './playlist.ts';
 import { AUDIO_BASE_URL } from '../assets/manifest.ts';
 
+/** Music-only volume step applied by the volume media keys (0–1). */
+export const MUSIC_VOLUME_STEP = 0.1;
+
 export interface MusicTrack {
   id: string;
   title: string;
@@ -210,6 +213,12 @@ export class AudioManager {
     this.pause();
   }
 
+  /** Stop playback and reset the position to the start of the current track. */
+  stop(): void {
+    this.pause();
+    this.offset = 0;
+  }
+
   nextTrack(): void {
     const result = next(this.queue());
     if (result.ended) {
@@ -310,6 +319,11 @@ export class AudioManager {
   setMusicVolume(volume: number): void {
     this.musicVolume = Math.min(1, Math.max(0, volume));
     if (this.musicGain) this.musicGain.gain.value = this.musicVolume;
+  }
+
+  /** Nudge the music-only volume by a relative amount (clamped 0–1). */
+  adjustMusicVolume(delta: number): void {
+    this.setMusicVolume(this.musicVolume + delta);
   }
 
   // -------------------------------------------------------------------------

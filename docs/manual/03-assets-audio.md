@@ -49,9 +49,11 @@ automatically. `manifest.test.ts` fails if a referenced file is missing.
 - **Player controls**: the floating widget (top-right) has play/pause, prev/next, a
   seek bar, shuffle + repeat (off → all → one), a music-only volume slider, and a track
   list. The "Add…" button (or drag-and-drop an MP3/WAV/OGG) adds a file to the playlist;
-  `B` skips to the next track; mute is a toggle in Settings → Audio. The MediaSession API
-  mirrors state to OS media keys / lock-screen controls. Everything is **session-only**
-  (decoded in memory, never uploaded) — reloading restores the built-in playlist.
+  the keyboard's **media keys** (previous / play-pause / next / stop / volume up-down /
+  mute — `src/audio/media-keys.ts`) drive transport and volume; mute is also a toggle in
+  Settings → Audio. The MediaSession API mirrors metadata + playback state to the OS lock
+  screen. Everything is **session-only** (decoded in memory, never uploaded) — reloading
+  restores the built-in playlist.
 - **BGM auto-pick**: the scanner resolves the BGM as the first existing file of
   `music.mp3` → `music.ogg` → `music.wav` → `adventure.mp3` → `adventure.ogg` →
   `adventure.wav`; SFX = `pickup.wav` → `pickup.mp3` → `pickup.ogg`. Drop your track
