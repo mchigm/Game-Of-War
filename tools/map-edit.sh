@@ -3,13 +3,14 @@
 #
 # Usage:  ./tools/map-edit.sh         (or: pnpm map:edit-page)
 #
-# The editor is a Vite-served page, so this needs `pnpm dev` running (or it
-# offers to start it). On macOS the URL opens in the default browser.
+# If the Vite dev server is already running it's reused; otherwise a dev server
+# is started in the background, then the editor URL opens once it responds.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 URL_PATH="/map-editor.html"
-DEFAULT_PORT="${NETINFANTRY_PORT:-5173}"
+PORT="${NETINFANTRY_PORT:-5173}"
+LOG="${TMPDIR:-/tmp}/netinfantry-dev.log"
 
 open_url() {
   local url="$1"
@@ -20,15 +21,29 @@ open_url() {
   esac
 }
 
-for port in "$DEFAULT_PORT" 5173 5174 5175; do
-  if curl -fsS -o /dev/null "http://127.0.0.1:$port$URL_PATH" 2>/dev/null; then
-    open_url "http://127.0.0.1:$port$URL_PATH"
-    echo "Opened map editor at http://127.0.0.1:$port$URL_PATH"
+# Reuse an already-running server on any common port.
+for p in "$PORT" 5173 5174 5175; do
+  if curl -fsS -o /dev/null "http://127.0.0.1:$p$URL_PATH" 2>/dev/null; then
+    open_url "http://127.0.0.1:$p$URL_PATH"
+    echo "Opened map editor at http://127.0.0.1:$p$URL_PATH"
     exit 0
   fi
 done
 
-echo "No dev server found on $DEFAULT_PORT/5173/5174/5175." >&2
-echo "Start it with: pnpm dev" >&2
-echo "Then run: ./tools/map-edit.sh" >&2
+# Not running → start one in the background and wait for it.
+echo "No dev server running — starting \`pnpm dev\`…" >&2
+( cd "$ROOT" && nohup pnpm dev >"$LOG" 2>&1 ) &
+disown 2>/dev/null || true
+
+for _ in $(seq 1 40); do
+  sleep 0.5
+  if curl -fsS -o /dev/null "http://127.0.0.1:$PORT$URL_PATH" 2>/dev/null; then
+    open_url "http://127.0.0.1:$PORT$URL_PATH"
+    echo "Opened map editor at http://127.0.0.1:$PORT$URL_PATH (dev server left running — stop with: pkill -f 'vite')"
+    exit 0
+  fi
+done
+
+echo "Failed to start the dev server." >&2
+tail -n 20 "$LOG" >&2 || true
 exit 1
