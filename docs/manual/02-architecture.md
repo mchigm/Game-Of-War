@@ -170,7 +170,9 @@ worker (sim.worker.ts)
   (a sub-tick tap still reaches the sim) and are **suspended while the IM is open**,
   so `Tab` and clicks operate the menu; movement keeps flowing.
   **Hotbar**: bottom-centre three-slot strip (Primary / Secondary / Special, selected
-  outline, drawn highlight, phase + ticks, Space prompt when the special is eligible).
+  outline, drawn highlight, phase + ticks, Space prompt when the special is eligible),
+  **shown only while the IM is open** — hidden during active play so the HUD stays
+  clean (the drawn item remains visible on the hand model).
   The local `ItemSettings` (`Settings → Items → After special`) picks `holster`
   (default) or `restore`; the Actions-menu override is a future issue. Playback
   defaults come from `DEFAULT_LOADOUT` (rifle / pistol / bandage).
