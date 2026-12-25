@@ -95,7 +95,10 @@ export function initMusicPlayer(opts: { onAdd(): void }): MusicPlayerUI {
     expandBtn.textContent = panel.hidden ? '▸' : '▾';
   });
   seekEl.addEventListener('pointerdown', () => (seeking = true));
-  seekEl.addEventListener('pointerup', () => (seeking = false));
+  seekEl.addEventListener('pointerup', () => {
+    seeking = false;
+    seekEl.blur(); // release keyboard focus so WASD/B keep working
+  });
   seekEl.addEventListener('input', () => {
     audio.seekFraction(Number(seekEl.value) / 1000);
   });
@@ -110,6 +113,7 @@ export function initMusicPlayer(opts: { onAdd(): void }): MusicPlayerUI {
   volumeEl.addEventListener('input', () => {
     audio.setMusicVolume(Number(volumeEl.value) / 100);
   });
+  volumeEl.addEventListener('change', () => volumeEl.blur());
   addBtn.addEventListener('click', () => opts.onAdd());
   listEl.addEventListener('click', (e) => {
     const li = (e.target as HTMLElement).closest<HTMLLIElement>('li[data-track]');
@@ -122,7 +126,7 @@ export function initMusicPlayer(opts: { onAdd(): void }): MusicPlayerUI {
   if ('mediaSession' in navigator) {
     try {
       navigator.mediaSession.setActionHandler('play', () => {
-        if (!audio.isPlaying) void audio.play();
+        if (!audio.isPlaying) audio.play();
       });
       navigator.mediaSession.setActionHandler('pause', () => audio.pause());
       navigator.mediaSession.setActionHandler('previoustrack', () => audio.prevTrack());

@@ -41,7 +41,8 @@
 - Real WebRTC/Nostr P2P (blocked by relay reachability on some networks).
 
 Manual smoke: `pnpm dev`, open the game, press `I` for the diagnostics overlay, `V` to
-toggle camera, `M` to mute, and check the model editor at `/model-editor.html`.
+toggle camera, use the music player (top-right) or Settings → Audio, and check the model
+editor at `/model-editor.html`.
 
 ## Conventions
 

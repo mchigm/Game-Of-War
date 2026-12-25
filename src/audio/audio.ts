@@ -109,7 +109,7 @@ export class AudioManager {
     this.tracks.push(track);
     this.index = this.tracks.length - 1;
     this.offset = 0;
-    await this.play();
+    this.play();
   }
 
   private async decodeTrack(track: MusicTrack): Promise<AudioBuffer> {
@@ -174,13 +174,19 @@ export class AudioManager {
     }
     this.index = result.state.index;
     this.offset = 0;
-    void this.play();
+    this.play();
   }
 
-  async play(): Promise<void> {
+  /**
+   * Start (or resume) the current track. Synchronous so a user pause can never
+   * be clobbered by an in-flight async decode: built-in tracks are decoded by
+   * `preloadMusic` and user tracks by `addUserTrack`, so the current buffer is
+   * always ready by the time this runs.
+   */
+  play(): void {
     if (!this.ctx || !this.master) return;
     if (this.tracks.length === 0 || this.index < 0) return;
-    await this.decodeTrack(this.currentTrack()!);
+    if (!this.currentTrack()?.buffer) return; // not yet decoded
     this.stopSource();
     this.startSource(this.offset);
     this.playing = true;
@@ -197,7 +203,7 @@ export class AudioManager {
 
   togglePlay(): void {
     if (this.playing) this.pause();
-    else void this.play();
+    else this.play();
   }
 
   stopMusic(): void {
@@ -214,14 +220,14 @@ export class AudioManager {
     }
     this.index = result.state.index;
     this.offset = 0;
-    void this.play();
+    this.play();
   }
 
   prevTrack(): void {
     if (this.tracks.length === 0) return;
     this.index = prev(this.queue()).index;
     this.offset = 0;
-    void this.play();
+    this.play();
   }
 
   selectTrack(id: string): void {
@@ -229,7 +235,7 @@ export class AudioManager {
     if (idx < 0) return;
     this.index = idx;
     this.offset = 0;
-    void this.play();
+    this.play();
   }
 
   seek(seconds: number): void {
