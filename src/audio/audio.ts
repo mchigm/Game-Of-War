@@ -1,17 +1,31 @@
 /**
- * Web Audio manager (renderer-independent): a full music player plus one-shot
- * SFX. Decodes MP3/WAV/OGG, drives a session-only playlist (built-in + user
- * tracks), and unlocks on the first user gesture (autoplay policy).
+ * Web Audio manager (renderer-independent): a full music player, one-shot SFX,
+ * and a directional / surrounding audio layer. Decodes MP3/WAV/OGG, drives a
+ * session-only playlist (built-in + user tracks), and unlocks on the first
+ * user gesture (autoplay policy).
  *
  * Music playback is implemented with the `offset` + `startedAt` pattern because
  * `AudioBufferSourceNode` cannot be paused: pausing stops the source and
  * remembers the elapsed offset; resuming restarts it at that offset. Track
  * advance/shuffle/repeat math lives in the pure `queue.ts` module.
+ *
+ * Positional sound (`playSfxAt` / `startAmbient`) is folded into a 4-channel
+ * 3.1 bus (Left, Center, Right + LFE) using the pure math in `spatial.ts`;
+ * the listener is the camera, so sources pan as you move and turn.
  */
 
 import { cycleRepeat, next, prev, setShuffle, type QueueState, type RepeatMode } from './queue.ts';
 import type { BuiltinTrack } from './playlist.ts';
 import { AUDIO_BASE_URL } from '../assets/manifest.ts';
+import {
+  MAX_CHANNELS,
+  azimuthDeg,
+  distance,
+  distanceGain,
+  surroundMix,
+  type ListenerPose,
+  type Vec3,
+} from './spatial.ts';
 
 /** Music-only volume step applied by the volume media keys (0–1). */
 export const MUSIC_VOLUME_STEP = 0.1;
@@ -33,6 +47,22 @@ export interface TrackInfo {
   kind: 'builtin' | 'user';
 }
 
+/** Handle for a running ambient emitter (looping positional source). */
+export interface AmbientHandle {
+  stop(): void;
+}
+
+/** A live positional source: one mono source panned to the 3.1 (L/C/R/LFE) bus. */
+interface PositionalSource {
+  source: AudioBufferSourceNode;
+  left: GainNode;
+  center: GainNode;
+  right: GainNode;
+  lfe: GainNode;
+  position: Vec3;
+  active: boolean;
+}
+
 export class AudioManager {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
@@ -43,6 +73,16 @@ export class AudioManager {
   private muted = false;
   /** name → file (relative to baseUrl), e.g. `{ pickup: 'pickup.wav' }`. */
   private files: Record<string, string> = {};
+
+  // --- spatial (directional / surrounding) audio state ---
+  /** 4-channel (3.1: L, C, R, LFE) output bus for positional sources. */
+  private merger: ChannelMergerNode | null = null;
+  private listener: ListenerPose = {
+    position: { x: 0, y: 0, z: 0 },
+    forward: { x: 0, y: 0, z: 1 },
+    up: { x: 0, y: 1, z: 0 },
+  };
+  private positionalSources: PositionalSource[] = [];
 
   // --- music player state ---
   private tracks: MusicTrack[] = [];
@@ -74,6 +114,8 @@ export class AudioManager {
       this.master = this.ctx.createGain();
       this.master.connect(this.ctx.destination);
       this.master.gain.value = this.muted ? 0 : this.volume;
+      this.master.channelCount = MAX_CHANNELS; // cap the mix at 4 channels (3.1)
+      this.master.channelCountMode = 'clamped-max';
       this.musicGain = this.ctx.createGain();
       this.musicGain.gain.value = this.musicVolume;
       this.musicGain.connect(this.master);
@@ -352,6 +394,106 @@ export class AudioManager {
     source.buffer = buffer;
     source.connect(this.master);
     source.start();
+  }
+
+  // -------------------------------------------------------------------------
+  // Spatial / directional audio (3.1: L, C, R + LFE bus)
+  // -------------------------------------------------------------------------
+
+  /** Update the listener (camera) pose; re-pans all active positional sources. */
+  setListener(position: Vec3, forward: Vec3, up: Vec3): void {
+    this.listener = { position: { ...position }, forward: { ...forward }, up: { ...up } };
+    for (const ps of this.positionalSources) {
+      if (ps.active) this.applyPositionalGains(ps);
+    }
+  }
+
+  /** Play a one-shot SFX at a world position (directional). */
+  async playSfxAt(name: string, position: Vec3): Promise<void> {
+    if (!this.ctx || !this.master) return;
+    await this.load(name);
+    const buffer = this.buffers.get(name);
+    if (!buffer) return;
+    this.spawnPositional(buffer, position, false);
+  }
+
+  /** Start a looping ambient sound at a world position (surrounding). */
+  async startAmbient(name: string, position: Vec3): Promise<AmbientHandle> {
+    if (!this.ctx || !this.master) return { stop() {} };
+    await this.load(name);
+    const buffer = this.buffers.get(name);
+    if (!buffer) return { stop() {} };
+    const ps = this.spawnPositional(buffer, position, true);
+    return { stop: () => ps.source.stop() };
+  }
+
+  private ensureSpatialBus(): ChannelMergerNode {
+    const ctx = this.ctx!;
+    if (this.merger) return this.merger;
+    const merger = ctx.createChannelMerger(MAX_CHANNELS);
+    merger.connect(this.master!);
+    this.merger = merger;
+    return merger;
+  }
+
+  private spawnPositional(buffer: AudioBuffer, position: Vec3, loop: boolean): PositionalSource {
+    const ctx = this.ctx!;
+    const merger = this.ensureSpatialBus();
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = loop;
+
+    // Downmix to mono so a stereo buffer can't smear directionality.
+    const mono = ctx.createGain();
+    mono.channelCount = 1;
+    mono.channelCountMode = 'explicit';
+    source.connect(mono);
+
+    const left = ctx.createGain();
+    const center = ctx.createGain();
+    const right = ctx.createGain();
+    const lfe = ctx.createGain();
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 120; // subwoofer crossover
+
+    mono.connect(left);
+    mono.connect(center);
+    mono.connect(right);
+    mono.connect(lp);
+    lp.connect(lfe);
+    left.connect(merger, 0, 0); // L
+    center.connect(merger, 0, 1); // C
+    right.connect(merger, 0, 2); // R
+    lfe.connect(merger, 0, 3); // LFE
+
+    const ps: PositionalSource = {
+      source,
+      left,
+      center,
+      right,
+      lfe,
+      position: { ...position },
+      active: true,
+    };
+    this.applyPositionalGains(ps);
+    source.onended = () => {
+      ps.active = false;
+      this.positionalSources = this.positionalSources.filter((s) => s !== ps);
+    };
+    this.positionalSources.push(ps);
+    source.start();
+    return ps;
+  }
+
+  private applyPositionalGains(ps: PositionalSource): void {
+    const az = azimuthDeg(this.listener, ps.position);
+    const d = distance(this.listener, ps.position);
+    const mix = surroundMix(az, distanceGain(d));
+    ps.left.gain.value = mix.left;
+    ps.center.gain.value = mix.center;
+    ps.right.gain.value = mix.right;
+    ps.lfe.gain.value = mix.lfe;
   }
 
   // -------------------------------------------------------------------------

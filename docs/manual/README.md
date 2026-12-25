@@ -97,7 +97,7 @@ verified by `src/manual-freshness.test.ts`.
 | Simulation | `src/sim/{tick,types,protocol,world}.ts`, `src/workers/sim.worker.ts` |
 | Rendering | `src/render/{renderer,camera,babylon-scene}.ts` (+ superseded `webgpu.ts`/`webgl2.ts`/`math.ts`) |
 | Input | `src/input.ts` |
-| Audio | `src/audio/{audio,queue,playlist,player-ui}.ts` |
+| Audio | `src/audio/{audio,queue,playlist,player-ui,media-keys,spatial}.ts` |
 | Storage | `src/storage/*` (identity, events, db, repo, backup, sync, save, retention, storage) |
 | Networking | `src/net/*` (session, election, messages, transport, replication, bindings, config, network) |
 | Global world | `src/world/*` (crdt, sector, gossip, anchor) |

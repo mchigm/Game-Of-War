@@ -63,6 +63,24 @@ automatically. `manifest.test.ts` fails if a referenced file is missing.
   shipped assets). To play an audio file in the Pyxel sandbox:
   `pyxel.sounds[n].pcm("assets-src/audio/adventure.mp3")`.
 
+## Directional & surrounding audio (3.1)
+
+Positional sound is folded into a **4-channel 3.1 bus** — Left, Center, Right + a
+low-passed **LFE** (subwoofer) send — capped at `MAX_CHANNELS = 4`.
+
+- The pure math lives in `src/audio/spatial.ts` (`azimuthDeg`, `distance`,
+  `distanceGain`, `surroundMix` — unit-tested): a source's horizontal azimuth
+  (0 = ahead, + = right) pans constant-power across L/C/R, rear directions fold to the
+  nearest side (no rear speakers), and distance falls off by inverse distance.
+- The listener **is the camera**: `main.ts` points it at the eye position + view
+  direction every frame, so sources re-pan live as you move and turn.
+- API (on the `audio` singleton): `playSfxAt(name, {x,y,z})` for a one-shot positioned
+  SFX; `startAmbient(name, {x,y,z})` → `AmbientHandle` for a looping surrounding sound
+  (call `handle.stop()`); `setListener(position, forward, up)` to override the listener.
+- Ambient/positional files are resolved like SFX (`<name>.wav` from `assets-src/audio/`);
+  drop e.g. `ambient.wav` in and call `audio.startAmbient('ambient', {…})`. No ambient
+  asset is shipped yet — the capability is wired and ready for authored audio.
+
 ## Tools
 
 | Script | What it does |
