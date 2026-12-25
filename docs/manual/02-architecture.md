@@ -106,7 +106,9 @@ worker (sim.worker.ts)
   renders wireframes via `Renderer.setDebugBoxes`: the whole-body collision box
   (magenta) **plus the per-part hitboxes** (legs/body/neck/head/arms as oriented
   boxes, bright green — `DebugBox` carries a `yaw` and `color`, so each part
-  follows the body and the head follows the view).
+  follows the body). The local player's **head hitbox follows the view**
+  (`headLook.headYaw`), while the body follows the entity yaw, which turns to
+  catch up past the ±85° head offset.
 
 - `Renderer` interface: `{ backend, setMap(map), resize, render(frame), dispose }`.
 - `babylon-scene.ts` — the only active renderer:
