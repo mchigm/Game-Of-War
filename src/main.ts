@@ -396,13 +396,25 @@ const SLOT_LABEL: Record<"primary" | "secondary" | "special", string> = {
   special: "Special",
 };
 
-/** Bottom hotbar: three slots (primary / secondary / special) + held state + Space prompt. */
+/**
+ * Bottom hotbar: three slots (primary / secondary / special) + held state +
+ * Space prompt. Shown only while the IM is open — during active play the HUD
+ * stays clean (the drawn item is visible on the character's hand model).
+ */
 function updateHotbar(): void {
+  if (!isImOpen()) {
+    if (!hotbar.hidden) {
+      hotbar.hidden = true;
+      hotbar.dataset.key = "";
+    }
+    return;
+  }
   const h = selfHeld();
   if (!h) {
     hotbar.textContent = "";
     return;
   }
+  hotbar.hidden = false;
   const key = `${h.selected}|${h.drawn}|${h.phase}|${h.phaseTicks}|${h.defId}|${h.slots.primary}|${h.slots.secondary}|${h.slots.special}|${h.specialEligible}`;
   if (hotbar.dataset.key === key) return;
   hotbar.dataset.key = key;
