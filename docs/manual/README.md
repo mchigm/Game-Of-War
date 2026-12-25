@@ -63,7 +63,7 @@ Human-facing deep reference for the **current state** of the project
 In-game keys: **WASD** move · **arrows** look (↑ look up, ↓ look down, ← look left, → look right) ·
 **E+←/→** lean · **Shift** sprint · **V** camera toggle · **Q** draw/holster item · **Tab** cycle item slot ·
 **LMB** use item · **Space** use special · **I** menu (game keeps running; **Esc** closes) ·
-**F1** diagnostics · **M** mute.
+**F1** diagnostics · **O** add music · **B** next track · **M** mute.
 
 ## Keeping the manual fresh
 
@@ -97,7 +97,7 @@ verified by `src/manual-freshness.test.ts`.
 | Simulation | `src/sim/{tick,types,protocol,world}.ts`, `src/workers/sim.worker.ts` |
 | Rendering | `src/render/{renderer,camera,babylon-scene}.ts` (+ superseded `webgpu.ts`/`webgl2.ts`/`math.ts`) |
 | Input | `src/input.ts` |
-| Audio | `src/audio/audio.ts` |
+| Audio | `src/audio/{audio,queue,playlist,player-ui}.ts` |
 | Storage | `src/storage/*` (identity, events, db, repo, backup, sync, save, retention, storage) |
 | Networking | `src/net/*` (session, election, messages, transport, replication, bindings, config, network) |
 | Global world | `src/world/*` (crdt, sector, gossip, anchor) |

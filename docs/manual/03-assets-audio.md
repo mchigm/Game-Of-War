@@ -38,19 +38,27 @@ automatically. `manifest.test.ts` fails if a referenced file is missing.
 | `music` | `adventure.mp3` | "Adventure Theme" (SuperHero loop) by Sara — **CC0**, via OpenGameArt |
 | `pickup` | `pickup.wav` | Pyxel-rendered chiptune (`pnpm assets`) |
 
-- `src/audio/audio.ts` (`AudioManager`) decodes WAV/OGG/MP3 via Web Audio; looped music,
-  one-shot SFX, volume/mute, **unlocked on the first user gesture** (autoplay policy).
-- The shipped BGM is CC0 (public domain) so it can be redistributed freely; a Pyxel
-  chiptune alternative (`legacy_music.wav` + stems) is also in `assets-src/audio/`.
-  **MP3 is the safe format** — Safari's `decodeAudioData` cannot decode Ogg Vorbis/Opus.
+- `src/audio/audio.ts` (`AudioManager`) decodes WAV/OGG/MP3 via Web Audio; a **music
+  player** (play/pause, prev/next, seek, shuffle, repeat, music-only volume) over a
+  **session-only playlist** seeded with the built-in tracks, plus one-shot SFX and
+  master mute — **unlocked on the first user gesture** (autoplay policy).
+- The built-in playlist (`src/audio/playlist.ts`) is the CC0 "Adventure Theme" and the
+  Pyxel-rendered "Legacy Chiptune" (`legacy_music.wav`; its `_bass`/`_melody` files are
+  stems, not separate tracks). Track math lives in the pure `src/audio/queue.ts`
+  (next/prev/shuffle/repeat — unit-tested); the HUD widget is `src/audio/player-ui.ts`.
+- **Player controls**: the floating widget (top-right) has play/pause, prev/next, a
+  seek bar, shuffle + repeat (off → all → one), a music-only volume slider, and a track
+  list. `O` (or drag-and-drop an MP3/WAV/OGG) adds a file to the playlist; `B` skips to
+  the next track; `M` mutes. The MediaSession API mirrors state to OS media keys /
+  lock-screen controls. Everything is **session-only** (decoded in memory, never
+  uploaded) — reloading restores the built-in playlist.
 - **BGM auto-pick**: the scanner resolves the BGM as the first existing file of
   `music.mp3` → `music.ogg` → `music.wav` → `adventure.mp3` → `adventure.ogg` →
   `adventure.wav`; SFX = `pickup.wav` → `pickup.mp3` → `pickup.ogg`. Drop your track
-  into `assets-src/audio/` as `music.mp3` and the BGM swaps — no code edits.
+  into `assets-src/audio/` as `music.mp3` and the built-in BGM swaps — no code edits.
 - For your own music: compose in Pyxel → `pnpm assets` renders stems → DAW → export MP3 →
-  drop in as `music.mp3`. To audition a track without touching shipped assets, press `O`
-  in-game (or drag-and-drop the file) — custom music plays locally, session-only.
-  To play an audio file in the Pyxel sandbox:
+  drop in as `music.mp3` (or press `O` in-game to audition without touching shipped
+  assets). To play an audio file in the Pyxel sandbox:
   `pyxel.sounds[n].pcm("assets-src/audio/adventure.mp3")`.
 
 ## Tools
