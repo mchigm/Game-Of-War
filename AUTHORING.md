@@ -23,8 +23,9 @@ enforced.
 
 | Editor | Command / how to open |
 |---|---|
-| **Built-in model editor** (offline `.glb` tuning) | `pnpm dev` → open `http://127.0.0.1:5173/model-editor.html` — load a `.glb`, click a mesh to tune its transform + colour, then Export `.glb` (all local) |
-| **Pyxel editor** (pixel art + chiptune) | `pnpm pyxel:edit` — opens `assets-src/pyxel/netinfantry.pyxres` (draw in the Image bank, compose Sounds/Music, Ctrl+S to save, Esc to exit) |
+| **Built-in model editor** (offline `.glb` tuning) | `pnpm model:edit` (or `./tools/model-edit.sh`; `pnpm dev` → `http://127.0.0.1:5173/model-editor.html`) — load a `.glb`, click a mesh to tune its transform + colour, then Export `.glb` (all local) |
+| **Built-in map editor** (offline `.gowmap` tuning) | `pnpm map:edit-page` (or `./tools/map-edit.sh`; `pnpm dev` → `http://127.0.0.1:5173/map-editor.html`) — open/edit/export `.gowmap` |
+| **Pyxel editor** (pixel art + chiptune) | `pnpm pyxel:edit` (or `./tools/pyxel-edit.sh`) — opens `assets-src/pyxel/netinfantry.pyxres` (draw in the Image bank, compose Sounds/Music, Ctrl+S to save, Esc to exit) |
 | **PlayCanvas Editor** (browser 3D modelling) | https://playcanvas.com → free account → New Project → open Editor → import/author, then **Export → glTF (.glb)** |
 | **Blender** (offline 3D modelling) | blender.org → model + UV-unwrap → **File → Export → glTF 2.0 (.glb)** with animations/materials |
 | **DAW** (music editing) | REAPER/Logic/GarageBand/LMMS/FL Studio — import the WAV stems (below) |

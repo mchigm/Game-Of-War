@@ -32,13 +32,15 @@ pnpm test         # vitest run (all tests)
 pnpm build        # typecheck + production build → dist/
 pnpm assets       # regenerate placeholder models + Pyxel chiptune WAVs
 pnpm map:pack     # pack design/maps/<id>/ → public/maps/<id>.gowmap
+pnpm model:edit   # open the offline .glb model editor (./tools/model-edit.sh)
+pnpm map:edit-page # open the offline .gowmap map editor (./tools/map-edit.sh)
 pnpm pyxel:edit   # open the Pyxel pixel-art/chiptune editor on the repo resource
 pnpm deploy       # Cloudflare Pages alternative (wrangler pages deploy dist, needs a Cloudflare account)
 ```
 
 Dev tools (served by `pnpm dev`):
-- **Model editor** — `http://127.0.0.1:5173/model-editor.html` (offline `.glb` tuner).
-- **Map editor** — `http://127.0.0.1:5173/map-editor.html` (open/edit/export `.gowmap`).
+- **Model editor** — `pnpm model:edit` → `http://127.0.0.1:5173/model-editor.html` (offline `.glb` tuner).
+- **Map editor** — `pnpm map:edit-page` → `http://127.0.0.1:5173/map-editor.html` (open/edit/export `.gowmap`).
 
 Demo: open `?map=demo&enemies=0&items=6` for a single-player plaza with no enemies
 (authored walls/cover/water + pickup items) — see `design/maps/demo/`.
