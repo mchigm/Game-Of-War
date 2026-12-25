@@ -80,16 +80,46 @@ export function humanoidParts(): HitPart[] {
   ];
 }
 
-/** Whole-body collision AABB for a pose (lean adjusts the total width). */
-export function collisionBoxFor(pose: HumanoidPose): Aabb {
+/** Oriented half-extents of the whole-body collision footprint (local axes). */
+export function collisionHalfExtents(pose: HumanoidPose): [number, number] {
   const lean = clamp(pose.lean ?? 0, -1, 1);
   const totalWidth = PERSON_WIDTH + lean * LEAN_WIDTH;
-  const hw = (COLLISION_WIDTH_FACTOR * totalWidth) / 2;
+  return [(COLLISION_WIDTH_FACTOR * totalWidth) / 2, COLLISION_DEPTH / 2];
+}
+
+/**
+ * Whole-body collision box for a pose. The footprint (width × depth) is now
+ * oriented by the body `yaw`, so a character facing sideways has a sideways
+ * footprint. Returns the axis-aligned bounding box of the rotated footprint
+ * (height = pose height; `y` span is unaffected by yaw).
+ */
+export function collisionBoxFor(pose: HumanoidPose): Aabb {
+  const [hw, hd] = collisionHalfExtents(pose);
   const h = pose.height ?? STANDING_HEIGHT;
-  const hd = COLLISION_DEPTH / 2;
+  const c = Math.cos(pose.yaw);
+  const s = Math.sin(pose.yaw);
+  // Rotate the four footprint corners; the AABB is the min/max over them.
+  const cx = pose.x;
+  const cz = pose.z;
+  const corners: Array<[number, number]> = [
+    [cx + hw * c - hd * s, cz + hw * s + hd * c],
+    [cx + hw * c + hd * s, cz + hw * s - hd * c],
+    [cx - hw * c - hd * s, cz - hw * s + hd * c],
+    [cx - hw * c + hd * s, cz - hw * s - hd * c],
+  ];
+  let minX = corners[0]![0];
+  let maxX = corners[0]![0];
+  let minZ = corners[0]![1];
+  let maxZ = corners[0]![1];
+  for (const [x, z] of corners) {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
+  }
   return {
-    min: [pose.x - hw, pose.y, pose.z - hd],
-    max: [pose.x + hw, pose.y + h, pose.z + hd],
+    min: [minX, pose.y, minZ],
+    max: [maxX, pose.y + h, maxZ],
   };
 }
 
@@ -154,6 +184,65 @@ export function aabbOverlap(a: Aabb, b: Aabb): boolean {
     a.min[1] <= b.max[1] && a.max[1] >= b.min[1] &&
     a.min[2] <= b.max[2] && a.max[2] >= b.min[2]
   );
+}
+
+/** Oriented footprint (4 [x, z] corners in world space; Y handled separately). */
+export interface OrientedFootprint {
+  x: number;
+  z: number;
+  yaw: number;
+  halfX: number;
+  halfZ: number;
+}
+
+/**
+ * Axis-separated (SAT) overlap of two yaw-oriented footprints in the XZ plane.
+ * Unlike `aabbOverlap`, this respects facing so a sideways character's collision
+ * footprint is tested correctly (Y overlap is the caller's responsibility).
+ */
+export function orientedFootprintsOverlap(a: OrientedFootprint, b: OrientedFootprint): boolean {
+  const corners = (f: OrientedFootprint): Array<[number, number]> => {
+    const c = Math.cos(f.yaw);
+    const s = Math.sin(f.yaw);
+    const hx = f.halfX;
+    const hz = f.halfZ;
+    return [
+      [f.x + hx * c - hz * s, f.z + hx * s + hz * c],
+      [f.x + hx * c + hz * s, f.z + hx * s - hz * c],
+      [f.x - hx * c - hz * s, f.z - hx * s + hz * c],
+      [f.x - hx * c + hz * s, f.z - hx * s - hz * c],
+    ];
+  };
+  const project = (pts: Array<[number, number]>, axis: [number, number]): [number, number] => {
+    let mn = Infinity;
+    let mx = -Infinity;
+    for (const [px, pz] of pts) {
+      const d = px * axis[0] + pz * axis[1];
+      if (d < mn) mn = d;
+      if (d > mx) mx = d;
+    }
+    return [mn, mx];
+  };
+  const axes: Array<[number, number]> = [
+    [Math.cos(a.yaw), Math.sin(a.yaw)],
+    [-Math.sin(a.yaw), Math.cos(a.yaw)],
+    [Math.cos(b.yaw), Math.sin(b.yaw)],
+    [-Math.sin(b.yaw), Math.cos(b.yaw)],
+  ];
+  const ca = corners(a);
+  const cb = corners(b);
+  for (const axis of axes) {
+    const [a0, a1] = project(ca, axis);
+    const [b0, b1] = project(cb, axis);
+    if (a1 < b0 || b1 < a0) return false;
+  }
+  return true;
+}
+
+/** Oriented collision footprint of a pose (for SAT overlap tests). */
+export function collisionFootprint(pose: HumanoidPose): OrientedFootprint {
+  const [hx, hz] = collisionHalfExtents(pose);
+  return { x: pose.x, z: pose.z, yaw: pose.yaw, halfX: hx, halfZ: hz };
 }
 
 function clamp(v: number, lo: number, hi: number): number {

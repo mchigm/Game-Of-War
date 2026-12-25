@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   aabbOverlap,
   collisionBoxFor,
+  collisionFootprint,
   hitboxesFor,
   humanoidParts,
+  orientedFootprintsOverlap,
   pointInPart,
   STANDING_HEIGHT,
   type HumanoidPose,
@@ -93,5 +95,36 @@ describe('humanoid hitboxes', () => {
     expect(aabbOverlap(a, b)).toBe(true);
     const far = collisionBoxFor({ ...pose, x: 10, z: 0 });
     expect(aabbOverlap(a, far)).toBe(false);
+  });
+
+  it('orients the collision footprint with yaw (sideways footprint swaps X/Z)', () => {
+    // At yaw 0: width along X (0.75×0.375 ≈ .28125), depth .22 along Z.
+    const facing = collisionBoxFor({ ...pose, yaw: 0 });
+    const dx0 = facing.max[0] - facing.min[0];
+    const dz0 = facing.max[2] - facing.min[2];
+    expect(dx0).toBeCloseTo(0.75 * 0.375, 6);
+    expect(dz0).toBeCloseTo(0.22, 6);
+
+    // At yaw π/2 the footprint is rotated 90°, so the AABB's X span becomes the
+    // old depth and its Z span the old width.
+    const sideways = collisionBoxFor({ ...pose, yaw: Math.PI / 2 });
+    const dx90 = sideways.max[0] - sideways.min[0];
+    const dz90 = sideways.max[2] - sideways.min[2];
+    expect(dx90).toBeCloseTo(0.22, 6);
+    expect(dz90).toBeCloseTo(0.75 * 0.375, 6);
+  });
+
+  it('SAT overlap respects facing: sideways chars do not false-overlap', () => {
+    // Two characters, each with width .28125 (X) and depth .22 (Z).
+    // Place B at +X offset 0.5: A facing +Z (yaw 0), B facing +X (yaw π/2).
+    // B (sideways to A) has its footprint thin along X (.22) but A still has
+    // width .28125/2 ≈ .14 along X, so their projections along X overlap regardless.
+    // The key check: oriented overlap is false when separated along a SAT axis.
+    const a = collisionFootprint({ ...pose, x: 0, z: 0, yaw: 0 });
+    const bFar = collisionFootprint({ ...pose, x: 1.0, z: 0, yaw: Math.PI / 2 });
+    expect(orientedFootprintsOverlap(a, bFar)).toBe(false);
+
+    const bNear = collisionFootprint({ ...pose, x: 0.2, z: 0, yaw: Math.PI / 2 });
+    expect(orientedFootprintsOverlap(a, bNear)).toBe(true);
   });
 });
