@@ -358,6 +358,20 @@ function playerPos(): [number, number, number] {
   return p ? [p.x, p.y, p.z] : [0, 0, 0];
 }
 
+/** Point the spatial-audio listener at the camera so sources pan as you move/turn. */
+function updateAudioListener(): void {
+  const pose = camera.poseFor(playerPos());
+  const fx = pose.target[0] - pose.eye[0];
+  const fy = pose.target[1] - pose.eye[1];
+  const fz = pose.target[2] - pose.eye[2];
+  const len = Math.hypot(fx, fy, fz) || 1;
+  audio.setListener(
+    { x: pose.eye[0], y: pose.eye[1], z: pose.eye[2] },
+    { x: fx / len, y: fy / len, z: fz / len },
+    { x: 0, y: 1, z: 0 },
+  );
+}
+
 function updateHud(): void {
   if (!renderer) return;
   let suffix = "";
@@ -843,6 +857,7 @@ function frame(now: number): void {
   }
   updateHud();
   updateHotbar();
+  updateAudioListener();
   musicPlayer?.update();
   drawMinimap();
   requestAnimationFrame(frame);
