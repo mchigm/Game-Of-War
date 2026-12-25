@@ -48,17 +48,17 @@ automatically. `manifest.test.ts` fails if a referenced file is missing.
   (next/prev/shuffle/repeat — unit-tested); the HUD widget is `src/audio/player-ui.ts`.
 - **Player controls**: the floating widget (top-right) has play/pause, prev/next, a
   seek bar, shuffle + repeat (off → all → one), a music-only volume slider, and a track
-  list. `O` (or drag-and-drop an MP3/WAV/OGG) adds a file to the playlist; `B` skips to
-  the next track; `M` mutes. The MediaSession API mirrors state to OS media keys /
-  lock-screen controls. Everything is **session-only** (decoded in memory, never
-  uploaded) — reloading restores the built-in playlist.
+  list. The "Add…" button (or drag-and-drop an MP3/WAV/OGG) adds a file to the playlist;
+  `B` skips to the next track; mute is a toggle in Settings → Audio. The MediaSession API
+  mirrors state to OS media keys / lock-screen controls. Everything is **session-only**
+  (decoded in memory, never uploaded) — reloading restores the built-in playlist.
 - **BGM auto-pick**: the scanner resolves the BGM as the first existing file of
   `music.mp3` → `music.ogg` → `music.wav` → `adventure.mp3` → `adventure.ogg` →
   `adventure.wav`; SFX = `pickup.wav` → `pickup.mp3` → `pickup.ogg`. Drop your track
   into `assets-src/audio/` as `music.mp3` and the built-in BGM swaps — no code edits.
 - For your own music: compose in Pyxel → `pnpm assets` renders stems → DAW → export MP3 →
-  drop in as `music.mp3` (or press `O` in-game to audition without touching shipped
-  assets). To play an audio file in the Pyxel sandbox:
+  drop in as `music.mp3` (or use the player's "Add…" button to audition without touching
+  shipped assets). To play an audio file in the Pyxel sandbox:
   `pyxel.sounds[n].pcm("assets-src/audio/adventure.mp3")`.
 
 ## Tools

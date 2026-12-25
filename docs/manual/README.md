@@ -63,7 +63,7 @@ Human-facing deep reference for the **current state** of the project
 In-game keys: **WASD** move · **arrows** look (↑ look up, ↓ look down, ← look left, → look right) ·
 **E+←/→** lean · **Shift** sprint · **V** camera toggle · **Q** draw/holster item · **Tab** cycle item slot ·
 **LMB** use item · **Space** use special · **I** menu (game keeps running; **Esc** closes) ·
-**F1** diagnostics · **O** add music · **B** next track · **M** mute.
+**F1** diagnostics · **B** next track.
 
 ## Keeping the manual fresh
 

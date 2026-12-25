@@ -372,7 +372,7 @@ function updateHud(): void {
     `${keyLabel(keybindings.lean)}+${keyLabel(keybindings.lookLeft)}${keyLabel(keybindings.lookRight)}${keyLabel(keybindings.lookUp)}${keyLabel(keybindings.lookDown)} lean · ` +
     `${keyLabel(keybindings.sprint)} sprint · ${keyLabel(keybindings.camera)} camera · ` +
     `${keyLabel(keybindings.itemDraw)} draw · ${keyLabel(keybindings.itemCycle)} cycle · LMB use · ` +
-    `${keyLabel(keybindings.itemSpecial)} special · O music · M mute`;
+    `${keyLabel(keybindings.itemSpecial)} special · B next track`;
 }
 
 const SLOT_LABEL: Record<"primary" | "secondary" | "special", string> = {
@@ -874,7 +874,7 @@ async function start(): Promise<void> {
   const unlockAudio = (): void => {
     void audio.unlock().then(async () => {
       await audio.preloadMusic();
-      void audio.play();
+      audio.play();
       void audio.loadSfx("pickup");
     });
     window.removeEventListener("pointerdown", unlockAudio);
@@ -919,10 +919,6 @@ async function start(): Promise<void> {
     } else if (e.code === "F1") {
       diagVisible = !diagVisible;
       diagBox.style.display = diagVisible ? "block" : "none";
-    } else if (e.code === "KeyM") {
-      audio.setMuted(!audio.isMuted);
-    } else if (e.code === "KeyO") {
-      musicInput.click(); // O: open the music file picker
     } else if (e.code === "KeyB") {
       audio.nextTrack(); // B: skip to the next track
       musicPlayer?.render();
@@ -1205,9 +1201,10 @@ async function start(): Promise<void> {
 
       // --- Audio ---
       const audioSec = addSection("audio", "Audio");
+      toggle(audioSec, "Mute", audio.isMuted, (on) => audio.setMuted(on));
       const musicBtn = document.createElement("button");
       musicBtn.type = "button";
-      musicBtn.textContent = "Music…";
+      musicBtn.textContent = "Add music…";
       musicBtn.addEventListener("click", () => musicInput.click());
       audioSec.appendChild(musicBtn);
 

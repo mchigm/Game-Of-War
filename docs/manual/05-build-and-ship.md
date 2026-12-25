@@ -46,7 +46,7 @@ Zero-cost static hosting either way. The free-tier Durable Object snapshot seed 
 | HUD stuck on "loading…" | tab is in the background — `requestAnimationFrame` is paused | bring the tab forward |
 | `backend webgl2` in diag | WebGPU unavailable | expected fallback; verify in `I` diagnostics |
 | "model … not loaded" in console | file missing / name mismatch / compressed glTF | run `pnpm assets`; check `manifest.test.ts`; export without Draco/KTX2/meshopt |
-| audio silent / diag shows `audio locked` | autoplay policy | click/keypress once to unlock; `M` toggles mute |
+| audio silent / diag shows `audio locked` | autoplay policy | click/keypress once to unlock; mute is a toggle in Settings → Audio |
 | storage "not persisted" | `persist()` is heuristic (often granted after PWA install) | install the PWA |
 | storage "chain INVALID" | tampered/edited event log | expected; restore from a friend copy |
 | two browsers never meet (each shows `host`) | Nostr relays unreachable (zero relay sockets) | network must reach public Nostr relays |
