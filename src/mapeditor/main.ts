@@ -1,13 +1,16 @@
 import { MapDocument } from './document.ts';
 import { defaultRegistry } from './tools.ts';
 import { tileColor } from '../render/palette.ts';
-import { TILE_COVER, TILE_FLOOR, TILE_WALL, TILE_WATER } from '../sim/map.ts';
+import { loadLdtkMap } from '../sim/ldtk.ts';
+import { TILE_COVER, TILE_FLOOR, TILE_WALL, TILE_WATER, worldToCell } from '../sim/map.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#canvas')!;
 const ctx = canvas.getContext('2d')!;
 const statusEl = document.querySelector<HTMLDivElement>('#status')!;
 const fileInput = document.querySelector<HTMLInputElement>('#file')!;
 const openBtn = document.querySelector<HTMLButtonElement>('#open')!;
+const importLdtkBtn = document.querySelector<HTMLButtonElement>('#import-ldtk')!;
+const ldtkInput = document.querySelector<HTMLInputElement>('#ldtk-file')!;
 const sampleBtn = document.querySelector<HTMLButtonElement>('#sample')!;
 const exportBtn = document.querySelector<HTMLButtonElement>('#export')!;
 const paletteEl = document.querySelector<HTMLDivElement>('#palette')!;
@@ -76,6 +79,31 @@ function render(): void {
     }
     ctx.stroke();
   }
+  renderSpawnMarkers();
+}
+
+function renderSpawnMarkers(): void {
+  const spawns = doc.map.spawns;
+  if (!spawns) return;
+  const layers = [
+    { list: spawns.players ?? [], color: '#7ff77f' },
+    { list: spawns.enemies ?? [], color: '#ff7f7f' },
+    { list: spawns.items ?? [], color: '#ffd77f' },
+  ];
+  ctx.lineWidth = 1.5;
+  for (const layer of layers) {
+    for (const [x, z] of layer.list) {
+      const [cx, cy] = worldToCell(doc.map, x, z);
+      if (cx < 0 || cx >= doc.width || cy < 0 || cy >= doc.height) continue;
+      const px = (cx - panX) * zoom;
+      const py = (cy - panY) * zoom;
+      ctx.strokeStyle = layer.color;
+      ctx.beginPath();
+      ctx.arc(px + zoom / 2, py + zoom / 2, Math.max(2, zoom * 0.3), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  ctx.lineWidth = 1;
 }
 
 function cellAt(e: MouseEvent): [number, number] {
@@ -147,6 +175,28 @@ fileInput.addEventListener('change', () => {
   void f.arrayBuffer().then((buf) => openBytes(new Uint8Array(buf), f.name));
   fileInput.value = '';
 });
+
+importLdtkBtn.addEventListener('click', () => ldtkInput.click());
+ldtkInput.addEventListener('change', () => {
+  const f = ldtkInput.files?.[0];
+  if (!f) return;
+  void f.text().then((text) => importLdtk(text, f.name));
+  ldtkInput.value = '';
+});
+
+function importLdtk(text: string, label: string): void {
+  try {
+    const json: unknown = JSON.parse(text);
+    const { map, manifest, warnings } = loadLdtkMap(json);
+    doc = MapDocument.create(map, manifest);
+    fitToView();
+    render();
+    const suffix = warnings.length ? ` · ${warnings.length} warning(s): ${warnings.join('; ')}` : '';
+    status(`Imported ${label}: ${manifest.id} ${doc.width}×${doc.height}${suffix}`);
+  } catch (err) {
+    status(`Import failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
 
 sampleBtn.addEventListener('click', () => {
   void fetch(`${import.meta.env.BASE_URL}maps/sample.gowmap`)

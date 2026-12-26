@@ -171,4 +171,24 @@ with the same collision the game uses; `--smoke` is a headless self-test. Then
 (`src/mapeditor/document.ts`) + a tool registry (`src/mapeditor/tools.ts`), so new
 tools/tiles and MCP/ACP adapters can plug in without touching the render loop.
 
+### Importing from LDtk
+
+The editor's **Import .ldtk** button (and the pure `loadLdtkMap` in
+`src/sim/ldtk.ts`) converts an LDtk project JSON into a `MapDef` + manifest, so a
+mature desktop editor (LDtk, MIT) can author maps and `.gowmap` stays canonical.
+Mapping:
+
+- Tiles come from an IntGrid layer named `tiles` (override `opts.layer`). LDtk
+  reserves IntGrid value `0` for "empty"; the default table maps `0=floor`,
+  `1=wall`, `2=cover`, `3=water`, and `opts.valueMap` can shift/extend it.
+- Entities are read through `__grid` (cell coords, never `px`), with
+  `PlayerSpawn`/`EnemySpawn`/`ItemSpawn` → `players`/`enemies`/`items`
+  (override `opts.entityMap`). Players are ordered row-major then by stable
+  `iid`, so slots 0..N are deterministic.
+- Level custom fields `firstPersonOnly` (bool) and `seed` (int) become
+  `manifest.settings.camera.firstPersonOnly` and `manifest.generation.seed`.
+- The importer is DOM-free and **not imported by the game or worker entry
+  points**, so `.ldtk` stays an authoring-time format (see `src/sim/ldtk.test.ts`
+  for the checked-in fixture test).
+
 Full plan: `docs/plans/full-game-map.md`.
