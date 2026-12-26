@@ -1,27 +1,26 @@
 #!/usr/bin/env bash
 # Open the offline .gowmap map editor in the browser.
 #
-# Usage:  ./tools/map-edit.sh         (or: pnpm map:edit-page)
+# Usage:  bash tools/map-edit.sh         (or: pnpm map:edit-page)
 #
-# If the Vite dev server is already running it's reused; otherwise a dev server
-# is started in the background, then the editor URL opens once it responds.
-set -euo pipefail
+# Reuses a running dev server, or starts one (retrying once if the first start
+# crashes on a transient filesystem read timeout) and opens the editor URL.
+set -eu
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 URL_PATH="/map-editor.html"
 PORT="${NETINFANTRY_PORT:-5173}"
 LOG="${TMPDIR:-/tmp}/netinfantry-dev.log"
 
 open_url() {
-  local url="$1"
   case "$(uname -s)" in
-    Darwin) open "$url" ;;
-    Linux)  if command -v xdg-open >/dev/null 2>&1; then xdg-open "$url"; else echo "Open: $url"; fi ;;
-    *)      echo "Open: $url" ;;
+    Darwin) open "$1" ;;
+    Linux) if command -v xdg-open >/dev/null 2>&1; then xdg-open "$1"; else echo "Open: $1"; fi ;;
+    *) echo "Open: $1" ;;
   esac
 }
 
-# Reuse an already-running server on any common port.
+# 1. Reuse an already-running dev server on any common port.
 for p in "$PORT" 5173 5174 5175; do
   if curl -fsS -o /dev/null "http://127.0.0.1:$p$URL_PATH" 2>/dev/null; then
     open_url "http://127.0.0.1:$p$URL_PATH"
@@ -30,20 +29,30 @@ for p in "$PORT" 5173 5174 5175; do
   fi
 done
 
-# Not running → start one in the background and wait for it.
-echo "No dev server running — starting \`pnpm dev\`…" >&2
-( cd "$ROOT" && nohup pnpm dev >"$LOG" 2>&1 ) &
-disown 2>/dev/null || true
+# 2. Start a dev server, retrying once (the first start can crash on a transient
+#    filesystem read timeout when the project is on a network/iCloud-synced disk).
+echo "Starting dev server (pnpm dev)…" >&2
+for attempt in 1 2; do
+  ( cd "$ROOT" && nohup pnpm dev >"$LOG" 2>&1 ) &
 
-for _ in $(seq 1 40); do
-  sleep 0.5
-  if curl -fsS -o /dev/null "http://127.0.0.1:$PORT$URL_PATH" 2>/dev/null; then
-    open_url "http://127.0.0.1:$PORT$URL_PATH"
-    echo "Opened map editor at http://127.0.0.1:$PORT$URL_PATH (dev server left running — stop with: pkill -f 'vite')"
-    exit 0
-  fi
+  i=0
+  while [ "$i" -lt 40 ]; do
+    sleep 0.5
+    if curl -fsS -o /dev/null "http://127.0.0.1:$PORT$URL_PATH" 2>/dev/null; then
+      open_url "http://127.0.0.1:$PORT$URL_PATH"
+      echo "Opened map editor at http://127.0.0.1:$PORT$URL_PATH (dev server left running)"
+      exit 0
+    fi
+    i=$((i + 1))
+  done
+  echo "  attempt $attempt failed — dev server did not come up." >&2
 done
 
 echo "Failed to start the dev server." >&2
-tail -n 20 "$LOG" >&2 || true
+if grep -q "ETIMEDOUT" "$LOG" 2>/dev/null; then
+  echo "" >&2
+  echo "Cause: Vite crashed with a filesystem read timeout (ETIMEDOUT). This" >&2
+  echo "happens when the project is on a network or iCloud-synced disk. Move the" >&2
+  echo "project to a local folder (e.g. ~/Projects) and retry." >&2
+fi
 exit 1
