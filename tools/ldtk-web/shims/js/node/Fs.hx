@@ -25,12 +25,20 @@ class Fs {
 
 	public static function readFileSync(path:String):Buffer {
 		#if js
+		// Synchronous XHR cannot set responseType, so read raw bytes via the
+		// x-user-defined encoding trick (1 char == 1 byte), which works for
+		// both text (UTF-8) and binary (PNG tilesets).
 		var x = new js.html.XMLHttpRequest();
 		x.open("GET", path, false);
-		x.responseType = js.html.XMLHttpRequestResponseType.ARRAYBUFFER;
+		x.overrideMimeType("text/plain; charset=x-user-defined");
 		try x.send() catch(e:Dynamic) {}
-		if (x.status >= 200 && x.status < 400 && x.response != null)
-			return new Buffer(haxe.io.Bytes.ofData(cast x.response));
+		if (x.status >= 200 && x.status < 400) {
+			var s:String = x.responseText;
+			var bytes = haxe.io.Bytes.alloc(s.length);
+			for (i in 0...s.length)
+				bytes.set(i, s.charCodeAt(i) & 0xff);
+			return new Buffer(bytes);
+		}
 		#end
 		return new Buffer(haxe.io.Bytes.alloc(0));
 	}

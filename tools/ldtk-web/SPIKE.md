@@ -2,14 +2,15 @@
 
 **Status: RENDERS A LEVEL IN A BROWSER.** Haxe 4.3.7 + all deps installed; `haxe
 web.hxml` produces `web/renderer.js` (11.7 MB, valid JS) and it serves over HTTP
-on port 6176. A real headless Chromium (Edge Canary) run loads it with **zero
-console errors**: jQuery, page templates (via a sync-XHR `js.node.Fs` shim), and
-embedded resources all resolve. The `getRawArgs` shim auto-loads
-`sample.ldtk` (copied by setup.sh), and the screenshot shows the editor UI +
-level rendered (26 distinct colors, not blank). Remaining: verify paint/save
-(interaction + a real file-open flow) — the spike's last step. This directory is
-a **separate tool**, not part of the shipped PWA (see `AGENTS.md` → ED-25 "no
-in-browser LDtk" and ED-26 "`.gowmap` stays canonical").
+on port 6176. A real headless Chromium (Edge Canary) run — via CDP for real-time
+(not virtual-time) — loads it, auto-opens `sample.ldtk` (getRawArgs shim), and
+renders the editor with a visible **tile grid** (82 KB screenshot, confirmed by
+pixel-map). One remaining exception: the tileset-panel thumbnails
+(`TilesetDef.createTileHtmlImageFromRect` reads `.pixels` of a null image —
+the external tileset PNG isn't decoded on that path). Paint/save still needs a
+real file-open flow. This directory is a **separate tool**, not part of the
+shipped PWA (see `AGENTS.md` → ED-25 "no in-browser LDtk" and ED-26 "`.gowmap`
+stays canonical").
 
 **Reserved dev port: `6176`** — served by this fork's own dev server, distinct from
 the main app (`5173`) and the editor openers (`5173/5174/5175`).
