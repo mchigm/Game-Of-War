@@ -1,16 +1,17 @@
 # LDtk web fork — spike
 
-**Status: RENDER + PAINT + SAVE DEMONSTRATED.** Haxe 4.3.7 + all deps installed;
-`haxe web.hxml` produces `web/renderer.js` (11.7 MB, valid JS) and serves over HTTP
-on port 6176. A real headless Chromium (Edge Canary) run — via CDP — loads it,
-auto-opens `sample.ldtk`, and renders the full editor with zero console exceptions.
-Verified the full spike loop: **paint** an IntGrid cell (setIntGrid 10,10: 0→1)
-and **save** back to `.ldtk` (`fs.writeFileSync` → Blob download; the saved JSON
-contains the painted cell — `savedValue=1` at grid index 380). Key fixes: sync-XHR
-binary reads (x-user-defined), vendored jQuery/`marked`/`pako`, a `format` haxelib
-patch (PNG encode via pako), and `patch-upstream.py` (isInAppDir=false + editor
-`@:expose` for the spike). Remaining (not blocking the spike): in-place save via
-File System Access API + real file-open flow.
+**Status: RENDER + PAINT + SAVE (file-system write-back) DEMONSTRATED.** Haxe 4.3.7
++ all deps installed; `haxe web.hxml` produces `web/renderer.js` (11.7 MB, valid
+JS) and serves over HTTP on port 6176. Verified via real-time CDP against headless
+Chromium: (1) render — zero console exceptions, ~100 KB screenshot; (2) **paint via
+real mouse** — `Input.dispatchMouseEvent` on the level canvas painted cell (18,13)
+0→1 with a 824-pixel before/after diff; (3) **save via File System Access API**
+(OPFS) — `fs.writeFileSync` persists the `.ldtk` to disk and it re-reads back
+(98092 bytes) with the painted cell (`savedValue=1` at index 380). Key fixes:
+sync-XHR binary reads, vendored jQuery/`marked`/`pako`, `patch-formatlib.py` (PNG
+encode via pako), `patch-upstream.py` (isInAppDir=false + editor `@:expose`).
+Remaining (not blocking the spike): `showSaveFilePicker` user-picked path + a real
+file-open flow.
 real file-open flow. This directory is a **separate tool**, not part of the
 shipped PWA (see `AGENTS.md` → ED-25 "no in-browser LDtk" and ED-26 "`.gowmap`
 stays canonical").

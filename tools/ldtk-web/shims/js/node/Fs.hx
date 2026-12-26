@@ -59,6 +59,13 @@ class Fs {
 		else
 			bytes = haxe.io.Bytes.ofString(Std.string(data));
 		var name = basename(path);
+		// 1. Persist to disk via the File System Access API (OPFS), so the file is
+		//    re-readable by later reads (a real write-back, not just a download).
+		js.Syntax.code(
+			"(function(n,ab){ try { navigator.storage.getDirectory().then(function(dir){ return dir.getFileHandle(n,{create:true}); }).then(function(fh){ return fh.createWritable(); }).then(function(w){ return w.write(new Blob([ab])).then(function(){ return w.close(); }); }).then(function(){ window.__opfsWrote = n; }).catch(function(e){ window.__opfsError = String(e); }); } catch(e){ window.__opfsError = String(e); } })({0},{1})",
+			name, bytes.getData()
+		);
+		// 2. Also trigger a download as a convenience copy.
 		js.Syntax.code(
 			"(function(b,name){ var u=URL.createObjectURL(new Blob([b],{type:'application/octet-stream'})); var a=document.createElement('a'); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); })({0},{1})",
 			bytes.getData(), name
