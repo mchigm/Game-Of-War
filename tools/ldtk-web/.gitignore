@@ -6,3 +6,6 @@ web/renderer.js
 
 # Static assets copied from upstream/app/assets by setup.sh.
 web/assets/
+# Spike demo sample (copied from upstream by setup.sh).
+web/sample.ldtk
+web/atlas/

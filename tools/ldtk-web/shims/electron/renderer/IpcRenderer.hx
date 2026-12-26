@@ -7,7 +7,7 @@ class IpcRenderer {
 	// sendSync() is synchronous and channel-typed: return a sane browser default.
 	public static function sendSync(name:String, ?a:Dynamic, ?b:Dynamic, ?c:Dynamic):Dynamic {
 		return switch name {
-			case "getRawArgs": ([] : Array<String>);
+			case "getRawArgs": (["ldtk","sample.ldtk"] : Array<String>);
 			case "getScreenWidth": 1280.0;
 			case "getScreenHeight": 800.0;
 			case "getPixelRatio", "getZoom": 1.0;

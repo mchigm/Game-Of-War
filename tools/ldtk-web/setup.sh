@@ -60,4 +60,10 @@ echo "Copying web assets (jquery/css/tpl/img/...)..." >&2
 mkdir -p "$ROOT/web/assets"
 cp -R "$UPSTREAM/app/assets/." "$ROOT/web/assets/" 2>/dev/null || true
 
+# 6. Copy a spike demo project (auto-loaded via the getRawArgs shim) so a level
+#    can render without a file dialog. Replace with a real open-flow later.
+echo "Copying spike demo project..." >&2
+cp "$UPSTREAM/app/extraFiles/samples/AutoLayers_1_basic.ldtk" "$ROOT/web/sample.ldtk" 2>/dev/null || true
+cp -R "$UPSTREAM/app/extraFiles/samples/atlas" "$ROOT/web/atlas" 2>/dev/null || true
+
 echo "Done. Next: ( cd upstream && haxe ../web.hxml )  then serve tools/ldtk-web/web/ on port 6176" >&2
