@@ -39,7 +39,7 @@ enforced.
 |---|---|
 | **Built-in model editor** (offline `.glb` tuning) | `pnpm model:edit` (or `./tools/model-edit.sh`) — starts the dev server if needed, then opens `http://127.0.0.1:5173/model-editor.html`. Load a `.glb`, click a mesh to tune its transform + colour, then Export `.glb` (all local) |
 | **Built-in map editor** (offline `.gowmap` tuning) | `pnpm dev` → `http://127.0.0.1:5173/map-editor.html`. Open/edit/export `.gowmap`, or **Import .ldtk** |
-| **LDtk web fork ("GameTools")** | `pnpm map:edit-page` (or `./tools/map-edit.sh`) — sets up the fork, compiles its renderer, and serves it on `http://127.0.0.1:6176/`. In-progress (see `tools/ldtk-web/SPIKE.md`) |
+| **LDtk web fork ("GameTools")** | `pnpm map:edit-page` (or `./tools/map-edit.sh`) — serves the fork on `http://127.0.0.1:6176/` once built; falls back to the `.gowmap` editor while the fork is still in spike (see `tools/ldtk-web/SPIKE.md`) |
 | **Pyxel editor** (pixel art + chiptune) | `pnpm pyxel:edit` (or `./tools/pyxel-edit.sh`) — opens `assets-src/pyxel/netinfantry.pyxres` (draw in the Image bank, compose Sounds/Music, Ctrl+S to save, Esc to exit) |
 | **PlayCanvas Editor** (browser 3D modelling) | https://playcanvas.com → free account → New Project → open Editor → import/author, then **Export → glTF (.glb)** |
 | **Blender** (offline 3D modelling) | blender.org → model + UV-unwrap → **File → Export → glTF 2.0 (.glb)** with animations/materials |

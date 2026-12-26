@@ -1,26 +1,25 @@
 #!/usr/bin/env bash
-# Open the LDtk web fork ("GameTools") map editor in the browser.
+# Open a map editor in the browser.
 #
 # Usage:  bash tools/map-edit.sh         (or: pnpm map:edit-page)
 #
-# The fork is a separate tool (tools/ldtk-web/) that compiles LDtk's Heaps
-# renderer to JS and serves it on its own reserved port (6176) — it is NOT part
-# of the shipped PWA. This script:
-#   1. sets up the fork toolchain + vendored upstream if missing (`setup.sh`),
-#   2. compiles the renderer (`haxe web.hxml`) if it isn't built,
-#   3. serves tools/ldtk-web/web/ on port 6176 (reusing a running server),
-#   4. opens http://127.0.0.1:6176/.
+# Preferred target is the LDtk web fork ("GameTools", tools/ldtk-web/) on its
+# reserved port 6176. The fork is still in spike (no working web build yet), so
+# until `renderer.js` exists this script falls back to the shipped `.gowmap`
+# browser editor (http://127.0.0.1:5173/map-editor.html), which is fully usable
+# and already imports `.ldtk`.
 #
-# The fork is still in spike (no working web build yet); until then the script
-# surfaces the real blocker (missing toolchain / failed compile) instead of a
-# confusing raw log dump.
+# Flow:
+#   1. reuse a running fork server on 6176 (open it),
+#   2. else build the fork (clone upstream + `haxe web.hxml`) if missing,
+#   3. if that build succeeds, serve + open the fork on 6176,
+#   4. otherwise fall back to the `.gowmap` editor on the Vite dev server.
 set -eu
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WEB_DIR="$ROOT/tools/ldtk-web"
-URL_PATH="/"
 PORT="${LDtk_PORT:-6176}"
-LOG="${TMPDIR:-/tmp}/ldtk-web-dev.log"
+LOG="${TMPDIR:-/tmp}/netinfantry-map-edit.log"
 
 open_url() {
   case "$(uname -s)" in
@@ -31,51 +30,82 @@ open_url() {
 }
 
 # 1. Reuse an already-running fork server on the reserved port.
-if curl -fsS -o /dev/null "http://127.0.0.1:$PORT$URL_PATH" 2>/dev/null; then
-  open_url "http://127.0.0.1:$PORT$URL_PATH"
-  echo "Opened LDtk web fork at http://127.0.0.1:$PORT$URL_PATH"
+if curl -fsS -o /dev/null "http://127.0.0.1:$PORT/" 2>/dev/null; then
+  open_url "http://127.0.0.1:$PORT/"
+  echo "Opened LDtk web fork at http://127.0.0.1:$PORT/"
   exit 0
 fi
 
-# 2. Hoisted-path: an existing renderer.js just needs a server.
-if [ ! -f "$WEB_DIR/web/renderer.js" ]; then
-  # 2a. Vendored upstream source (setup.sh is idempotent: it skips an existing
-  #     good clone and only re-clones a missing or incomplete one).
+# 2. Build the fork if it isn't built yet (setup.sh is idempotent).
+built=0
+if [ -f "$WEB_DIR/web/renderer.js" ]; then
+  built=1
+else
   if [ ! -f "$WEB_DIR/upstream/renderer.hxml" ]; then
     echo "Setting up the LDtk web fork (clone upstream + install Haxe deps)..." >&2
     bash "$WEB_DIR/setup.sh"
   fi
-
-  # 2b. Compile the renderer. This is the fork's real build step and currently
-  #     the point where the un-finished port surfaces.
   echo "Compiling the LDtk renderer (haxe web.hxml)..." >&2
-  if ! ( cd "$WEB_DIR" && haxe web.hxml ) >"$LOG" 2>&1; then
-    echo "Failed to compile the LDtk web fork (renderer.js not produced)." >&2
-    echo "The fork is still in spike — see tools/ldtk-web/SPIKE.md for the exact" >&2
-    echo "remaining platform work. Last compile errors (tail):" >&2
-    tail -n 20 "$LOG" >&2 || true
-    exit 1
+  if ( cd "$WEB_DIR" && haxe web.hxml ) >"$LOG" 2>&1; then
+    built=1
+  else
+    echo "LDtk web fork isn't buildable yet (see tools/ldtk-web/SPIKE.md)." >&2
+    echo "Falling back to the .gowmap editor. Compile tail:" >&2
+    tail -n 8 "$LOG" >&2 || true
   fi
 fi
 
-# 3. Serve the fork (static files) on the reserved port, reusing a live server.
-echo "Starting the LDtk web fork server on 127.0.0.1:$PORT..." >&2
-for attempt in 1 2; do
-  ( cd "$WEB_DIR/web" && nohup python3 -m http.server "$PORT" >"$LOG" 2>&1 ) &
+# 3. Fork built -> serve + open it on 6176.
+if [ "$built" = 1 ]; then
+  echo "Starting the LDtk web fork server on 127.0.0.1:$PORT..." >&2
+  for attempt in 1 2; do
+    ( cd "$WEB_DIR/web" && nohup python3 -m http.server "$PORT" >"$LOG" 2>&1 ) &
+    i=0
+    while [ "$i" -lt 40 ]; do
+      sleep 0.5
+      if curl -fsS -o /dev/null "http://127.0.0.1:$PORT/" 2>/dev/null; then
+        open_url "http://127.0.0.1:$PORT/"
+        echo "Opened LDtk web fork at http://127.0.0.1:$PORT/ (server left running)"
+        exit 0
+      fi
+      i=$((i + 1))
+    done
+    echo "  attempt $attempt failed - fork server did not come up." >&2
+  done
+  echo "Failed to start the LDtk web fork server (log: $LOG)." >&2
+  exit 1
+fi
 
+# 4. Fallback: the shipped .gowmap editor on the Vite dev server.
+echo "Opening the .gowmap map editor (fallback)." >&2
+for p in 5173 5174 5175; do
+  if curl -fsS -o /dev/null "http://127.0.0.1:$p/map-editor.html" 2>/dev/null; then
+    open_url "http://127.0.0.1:$p/map-editor.html"
+    echo "Opened .gowmap editor at http://127.0.0.1:$p/map-editor.html"
+    exit 0
+  fi
+done
+
+echo "Starting dev server (pnpm dev)..." >&2
+for attempt in 1 2; do
+  ( cd "$ROOT" && nohup pnpm dev >"$LOG" 2>&1 ) &
   i=0
   while [ "$i" -lt 40 ]; do
     sleep 0.5
-    if curl -fsS -o /dev/null "http://127.0.0.1:$PORT$URL_PATH" 2>/dev/null; then
-      open_url "http://127.0.0.1:$PORT$URL_PATH"
-      echo "Opened LDtk web fork at http://127.0.0.1:$PORT$URL_PATH (server left running)"
+    if curl -fsS -o /dev/null "http://127.0.0.1:5173/map-editor.html" 2>/dev/null; then
+      open_url "http://127.0.0.1:5173/map-editor.html"
+      echo "Opened .gowmap editor at http://127.0.0.1:5173/map-editor.html (dev server left running)"
       exit 0
     fi
     i=$((i + 1))
   done
-  echo "  attempt $attempt failed — fork server did not come up." >&2
+  echo "  attempt $attempt failed - dev server did not come up." >&2
 done
 
-echo "Failed to start the LDtk web fork server." >&2
-echo "Check the log: $LOG" >&2
+echo "Failed to start the dev server." >&2
+if grep -q "ETIMEDOUT" "$LOG" 2>/dev/null; then
+  echo "" >&2
+  echo "Cause: Vite crashed with a filesystem read timeout (ETIMEDOUT). Move the" >&2
+  echo "project to a local folder (e.g. ~/Projects) and retry." >&2
+fi
 exit 1

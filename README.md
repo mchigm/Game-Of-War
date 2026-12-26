@@ -33,14 +33,14 @@ pnpm build        # typecheck + production build → dist/
 pnpm assets       # regenerate placeholder models + Pyxel chiptune WAVs
 pnpm map:pack     # pack design/maps/<id>/ → public/maps/<id>.gowmap
 pnpm model:edit   # open the offline .glb model editor (./tools/model-edit.sh)
-pnpm map:edit-page # build + serve the LDtk web fork on :6176 (./tools/map-edit.sh)
+pnpm map:edit-page # open the map editor (LDtk fork on :6176, or .gowmap editor fallback)
 pnpm pyxel:edit   # open the Pyxel pixel-art/chiptune editor on the repo resource
 pnpm deploy       # Cloudflare Pages alternative (wrangler pages deploy dist, needs a Cloudflare account)
 ```
 
 Dev tools (served by `pnpm dev`):
 - **Model editor** — `pnpm model:edit` → `http://127.0.0.1:5173/model-editor.html` (offline `.glb` tuner).
-- **Map editor (LDtk web fork "GameTools")** — `pnpm map:edit-page` → compiles + serves the fork on `http://127.0.0.1:6176/`. In-progress; see `tools/ldtk-web/SPIKE.md`. (The `.gowmap` editor remains at `/map-editor.html` on the main dev server.)
+- **Map editor (LDtk web fork "GameTools")** — `pnpm map:edit-page` → serves the fork on `http://127.0.0.1:6176/` once built; until then it falls back to the `.gowmap` editor at `/map-editor.html`. See `tools/ldtk-web/SPIKE.md`.
 - **LDtk web fork ("GameTools")** — in-progress browser build of LDtk (`tools/ldtk-web/`), reserved dev port **6176**; `pnpm map:edit-page` now opens it. See `tools/ldtk-web/SPIKE.md`.
 
 Demo: open `?map=demo&enemies=0&items=6` for a single-player plaza with no enemies
