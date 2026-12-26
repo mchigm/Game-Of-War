@@ -4,6 +4,13 @@ export interface MoveState {
   x: number;
   z: number;
   sprint: boolean;
+  /**
+   * True when sprint is view-directed (triggered by double-tap forward): the
+   * body rotates to face the view and sprints toward it. False when sprint is
+   * body-directed (holding the sprint key): the player sprints in the body's
+   * current facing.
+   */
+  sprintTowardView: boolean;
   /** True while double-tap-S tip-walking backwards (slow sneak). */
   tiptoe: boolean;
 }
@@ -39,7 +46,9 @@ export interface ItemState {
  * ground). `V` toggles the 1st/3rd-person camera.
  *
  * Double-tap gestures (window from Settings → Controls): double-tap forward
- * auto-sprints while held; double-tap back tip-walks backwards while held.
+ * sprints toward the view (the body rotates to face the view); double-tap back
+ * tip-walks backwards while held. Holding the sprint key (Shift) sprints in the
+ * body's current direction instead.
  *
  * Item controls: Q toggles draw/holster, Tab cycles primary ↔ secondary,
  * Space triggers the event-conditional special, and the left mouse button is
@@ -171,14 +180,15 @@ export function bindInput(opts: {
     // Either shift works when the sprint key is a shift; otherwise the bound key.
     const shiftSprint = held(km.sprint) ||
       (km.sprint.startsWith('Shift') && (held('ShiftLeft') || held('ShiftRight')));
-    // Double-tap W arms auto-sprint; it only applies while W stays held.
+    // Double-tap W arms view-directed sprint; it only applies while W stays held.
     if (!held(km.forward)) autoSprint = false;
+    const sprintTowardView = autoSprint;
     const sprint = shiftSprint || autoSprint;
     // Double-tap S arms tip-walking; it only applies while S stays held.
     if (!held(km.back)) tiptoeArmed = false;
     const tiptoe = tiptoeArmed && z < 0;
 
-    return { x, z, sprint, tiptoe };
+    return { x, z, sprint, sprintTowardView, tiptoe };
   }
 
   function view(): ViewState {

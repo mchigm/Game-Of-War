@@ -429,6 +429,7 @@ function applyMovementSettings(m: MoveState): MoveState {
     x: m.x * xFactor * (movementSettings.invertStrafe ? -1 : 1),
     z,
     sprint: m.sprint,
+    sprintTowardView: m.sprintTowardView,
     tiptoe: m.tiptoe,
   };
 }
@@ -1099,7 +1100,7 @@ function frame(now: number): void {
       // Base: turnLeft = +1 (Left) → negative yaw (turn left).
       turnDelta = v.turnLeft * rate * (viewSettings.invertX ? 1 : -1) * dtSec;
     }
-    headLook.update(turnDelta, m.sprint, dtSec);
+    headLook.update(turnDelta, m.sprint, m.sprintTowardView, dtSec);
     camera.yaw = headLook.headYaw;
     if (v.lookUp !== 0) {
       const dir = v.lookUp > 0 ? sens.up : sens.down;

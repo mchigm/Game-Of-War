@@ -162,15 +162,19 @@ worker (sim.worker.ts)
   the HEAD — it turns freely ±85° relative to the body; beyond that the body
   is forced to turn (3.5 rad/s) until the body↔head angle is ≤15°. Movement and
   the player model follow the BODY, the camera follows the head (freelook).
-  **Sprint START resets the head offset** (the view snaps to the body's facing),
-  then the head stays **fixed to the body while sprinting** — turning rotates
-  the body and head together as one unit.
+- **Sprinting** (`src/render/headlook.ts`) has two directional modes:
+  - **View-directed** (double-tap forward): the body rotates to face the view,
+    then head + body stay locked together — turning rotates both, so you sprint
+    toward where you're looking.
+  - **Body-directed** (holding Shift): the body keeps its facing and you sprint
+    in that direction, while the head stays free to keep looking around.
 - **Lean** (`E` + arrows): Left/Right lean sideways (corrected base: E+→ leans
   right), Up leans up (look over), Down leans down (focus ground). Vertical
   lean raises/lowers the eye height (0.45 m first-person, 0.8 m third-person).
 - **Double-tap gestures** (Settings → Controls: window + tip-walk speed):
-  2× **W** auto-sprints while W stays held; 2× **S** tip-walks backwards at the
-  configured speed multiplier (default 0.4×) while S stays held.
+  2× **W** sprints toward the view (the body rotates to face the view) while W
+  stays held; 2× **S** tip-walks backwards at the configured speed multiplier
+  (default 0.4×) while S stays held.
 - Keys: WASD move (A strafes left, D strafes right — corrected base; the Settings
   invert toggles flip either axis), Shift sprint, `V` camera, `I` menu, `Esc` close menu,
   `F1` diagnostics. The music player (top-right HUD widget) exposes play/pause, prev/next,
