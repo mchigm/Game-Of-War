@@ -66,4 +66,10 @@ echo "Copying spike demo project..." >&2
 cp "$UPSTREAM/app/extraFiles/samples/AutoLayers_1_basic.ldtk" "$ROOT/web/sample.ldtk" 2>/dev/null || true
 cp -R "$UPSTREAM/app/extraFiles/samples/atlas" "$ROOT/web/atlas" 2>/dev/null || true
 
+# 7. Patch the `format` haxelib so PNG encoding works on JS (zlib via pako).
+fmt_dir="$(haxelib path format 2>/dev/null | head -1 || true)"
+if [ -n "$fmt_dir" ]; then
+  python3 "$ROOT/patch-formatlib.py" "$fmt_dir" >&2 || true
+fi
+
 echo "Done. Next: ( cd upstream && haxe ../web.hxml )  then serve tools/ldtk-web/web/ on port 6176" >&2

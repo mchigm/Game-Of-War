@@ -1,13 +1,15 @@
 # LDtk web fork — spike
 
-**Status: RENDERS A LEVEL IN A BROWSER.** Haxe 4.3.7 + all deps installed; `haxe
-web.hxml` produces `web/renderer.js` (11.7 MB, valid JS) and it serves over HTTP
-on port 6176. A real headless Chromium (Edge Canary) run — via CDP for real-time
-(not virtual-time) — loads it, auto-opens `sample.ldtk` (getRawArgs shim), and
-renders the editor with a visible **tile grid** (82 KB screenshot, confirmed by
-pixel-map). One remaining exception: the tileset-panel thumbnails
-(`TilesetDef.createTileHtmlImageFromRect` reads `.pixels` of a null image —
-the external tileset PNG isn't decoded on that path). Paint/save still needs a
+**Status: RENDERS A LEVEL WITH ZERO EXCEPTIONS.** Haxe 4.3.7 + all deps installed;
+`haxe web.hxml` produces `web/renderer.js` (11.7 MB, valid JS) and serves over HTTP
+on port 6176. A real headless Chromium (Edge Canary) run — via CDP for real-time —
+loads it, auto-opens `sample.ldtk` (getRawArgs shim), and renders the full editor
+(level tile grid + toolbar + panels + tileset thumbnails) with **zero console
+exceptions** (~100 KB screenshot, confirmed by pixel-map). Key fixes: sync-XHR
+binary reads (x-user-defined), jQuery + `marked` + `pako` vendored, and a
+`format` haxelib patch (patch-formatlib.py) so PNG *encoding* works on JS (pako
+zlib, since `haxe.zip.Compress` is unimplemented on JS). Paint/save (interaction +
+file write-back) is the remaining spike step.
 real file-open flow. This directory is a **separate tool**, not part of the
 shipped PWA (see `AGENTS.md` → ED-25 "no in-browser LDtk" and ED-26 "`.gowmap`
 stays canonical").

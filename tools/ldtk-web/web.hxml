@@ -10,10 +10,10 @@
 # replaces `-D electron` with `-D web`, adds `-cp ../shims` (browser
 # implementations of the electron/js.node platform layer — see ../shims/).
 
+-cp ../shims
 -cp src/electron.renderer
 -cp src/electron.common
 -cp src/externs
--cp ../shims
 
 -lib heaps
 -lib castle

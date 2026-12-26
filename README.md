@@ -40,7 +40,7 @@ pnpm deploy       # Cloudflare Pages alternative (wrangler pages deploy dist, ne
 
 Dev tools (served by `pnpm dev`):
 - **Model editor** — `pnpm model:edit` → `http://127.0.0.1:5173/model-editor.html` (offline `.glb` tuner).
-- **Map editor (LDtk web fork "GameTools")** — `pnpm map:edit-page` → builds (`haxe web.hxml`) + serves the fork on `http://127.0.0.1:6176/`; falls back to the `.gowmap` editor at `/map-editor.html` if not built. The fork compiles, serves, and boots clean in a browser (jQuery + templates + embedded resources via browser shims); loading a project/level is the remaining step — see `tools/ldtk-web/SPIKE.md`.
+- **Map editor (LDtk web fork "GameTools")** — `pnpm map:edit-page` → builds (`haxe web.hxml`) + serves the fork on `http://127.0.0.1:6176/`; falls back to the `.gowmap` editor at `/map-editor.html` if not built. The fork now renders a level in-browser with zero exceptions (browser shims + vendored jQuery/`pako` + a `format` PNG-encode patch); paint/save (write-back) is the remaining spike step — see `tools/ldtk-web/SPIKE.md`.
 
 Demo: open `?map=demo&enemies=0&items=6` for a single-player plaza with no enemies
 (authored walls/cover/water + pickup items) — see `design/maps/demo/`.
