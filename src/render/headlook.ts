@@ -6,11 +6,14 @@
  *  - The head turns freely relative to the body up to ±MAX_HEAD_OFFSET (85°).
  *  - Beyond that, the body is forced to turn (BODY_CATCH_UP_RATE) until the
  *    body↔head angle is ≤ CATCH_UP_OFFSET (15°).
- *  - Sprinting START resets the head offset (the view snaps to the body's
- *    facing); while sprinting, the head stays fixed to the body and turning
- *    rotates the body and head together as one unit.
+ *  - View-directed sprint (double-tap forward) rotates the BODY to face the
+ *    view, then locks head + body together so turning rotates both and you
+ *    sprint toward where you're looking.
+ *  - Body-directed sprint (holding Shift) keeps the body facing and sprints in
+ *    that direction while the head stays free to keep looking around.
  *
- * Pure — no DOM, no timers. Advance via `update(turnDelta, sprint, dtSec)`.
+ * Pure — no DOM, no timers. Advance via
+ * `update(turnDelta, sprint, sprintTowardView, dtSec)`.
  */
 
 export const MAX_HEAD_OFFSET = (85 * Math.PI) / 180;
@@ -32,8 +35,8 @@ export class HeadLook {
   headYaw = 0;
   /** +1 body catching up right, -1 left, 0 idle. */
   private catchDir: 1 | -1 | 0 = 0;
-  /** Previous frame's sprint state — detects the sprint START edge. */
-  private wasSprint = false;
+  /** Previous frame's view-directed sprint state — detects the double-tap edge. */
+  private wasSprintTowardView = false;
 
   /** Head angle relative to the body, wrapped to (-π, π]; + = head right. */
   get headOffset(): number {
@@ -42,18 +45,24 @@ export class HeadLook {
 
   /**
    * Advance one frame. `turnDelta` is a yaw delta in radians (positive = turn
-   * right); the sprint START resets the head to the body, then the head stays
-   * fixed to the body while sprinting; `dtSec` is the frame time.
+   * right); `sprint` is whether the player is sprinting; `sprintTowardView`
+   * selects the view-directed (double-tap) vs body-directed (Shift) sprint
+   * mode; `dtSec` is the frame time.
    */
-  update(turnDelta: number, sprint: boolean, dtSec: number): void {
+  update(turnDelta: number, sprint: boolean, sprintTowardView: boolean, dtSec: number): void {
     if (sprint) {
-      if (!this.wasSprint) {
-        // Sprint start: snap the view to the body's facing.
-        this.headYaw = this.bodyYaw;
+      if (sprintTowardView) {
+        // Double-tap forward: rotate the body to face the view, then keep the
+        // head locked to the body so turning rotates both and you sprint toward
+        // where you're looking.
+        if (!this.wasSprintTowardView) this.bodyYaw = this.headYaw;
+        this.bodyYaw += turnDelta;
+        this.headYaw += turnDelta;
+      } else {
+        // Shift sprint: sprint in the body's current direction; the head stays
+        // free to keep looking around (the body does not turn).
+        this.headYaw += turnDelta;
       }
-      // Head fixed to the body while sprinting: turning rotates both together.
-      this.bodyYaw += turnDelta;
-      this.headYaw += turnDelta;
       this.catchDir = 0;
     } else {
       this.headYaw += turnDelta;
@@ -68,6 +77,6 @@ export class HeadLook {
     }
     this.bodyYaw = wrapAngle(this.bodyYaw);
     this.headYaw = wrapAngle(this.headYaw);
-    this.wasSprint = sprint;
+    this.wasSprintTowardView = sprintTowardView;
   }
 }
