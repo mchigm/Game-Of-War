@@ -38,19 +38,20 @@ enforced.
 | Editor | Command / how to open |
 |---|---|
 | **Built-in model editor** (offline `.glb` tuning) | `pnpm model:edit` (or `./tools/model-edit.sh`) — starts the dev server if needed, then opens `http://127.0.0.1:5173/model-editor.html`. Load a `.glb`, click a mesh to tune its transform + colour, then Export `.glb` (all local) |
-| **Built-in map editor** (offline `.gowmap` tuning) | `pnpm map:edit-page` (or `./tools/map-edit.sh`) — starts the dev server if needed, then opens `http://127.0.0.1:5173/map-editor.html`. Open/edit/export `.gowmap` |
+| **Built-in map editor** (offline `.gowmap` tuning) | `pnpm dev` → `http://127.0.0.1:5173/map-editor.html`. Open/edit/export `.gowmap`, or **Import .ldtk** |
+| **LDtk web fork ("GameTools")** | `pnpm map:edit-page` (or `./tools/map-edit.sh`) — sets up the fork, compiles its renderer, and serves it on `http://127.0.0.1:6176/`. In-progress (see `tools/ldtk-web/SPIKE.md`) |
 | **Pyxel editor** (pixel art + chiptune) | `pnpm pyxel:edit` (or `./tools/pyxel-edit.sh`) — opens `assets-src/pyxel/netinfantry.pyxres` (draw in the Image bank, compose Sounds/Music, Ctrl+S to save, Esc to exit) |
 | **PlayCanvas Editor** (browser 3D modelling) | https://playcanvas.com → free account → New Project → open Editor → import/author, then **Export → glTF (.glb)** |
 | **Blender** (offline 3D modelling) | blender.org → model + UV-unwrap → **File → Export → glTF 2.0 (.glb)** with animations/materials |
 | **DAW** (music editing) | REAPER/Logic/GarageBand/LMMS/FL Studio — import the WAV stems (below) |
-| **LDtk web fork ("GameTools")** | in-progress browser build of LDtk — `tools/ldtk-web/` (reserved dev port **6176**). Author in desktop LDtk today; the web fork is a separate tool, not part of the shipped PWA. See `tools/ldtk-web/SPIKE.md` |
 
 > **Troubleshooting the editor openers.** `model-edit.sh` and `map-edit.sh` reuse a
-> running dev server, or start `pnpm dev` in the background (retrying once) and open
-> the editor URL. If the first start crashes with `ETIMEDOUT: connection timed out,
-> read`, the project is on a network or iCloud-synced disk that Vite can't read
-> reliably — move it to a local folder (e.g. `~/Projects`) and retry; the scripts
-> detect this and print the same hint.
+> running dev server, or start one in the background (retrying once) and open the
+> editor URL. `model-edit.sh` starts the Vite dev server; `map-edit.sh` now builds
+> and serves the LDtk web fork. If the first start crashes with
+> `ETIMEDOUT: connection timed out, read`, the project is on a network or
+> iCloud-synced disk that the tool can't read reliably — move it to a local folder
+> (e.g. `~/Projects`) and retry; the scripts detect this and print the same hint.
 
 ## 3D models (`assets-src/models/<kind>.gltf` / `.glb`)
 
