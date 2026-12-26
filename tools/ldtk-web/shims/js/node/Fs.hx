@@ -1,14 +1,41 @@
 package js.node;
+import haxe.io.Bytes;
+
 class Fs {
 	public static inline var R_OK = 4;
 	public static inline var W_OK = 2;
 	public static inline var X_OK = 1;
-	public static function existsSync(path:String):Bool return false;
+
+	// Browser fs: read files from the server via synchronous XHR (the renderer's
+	// NodeTools uses readFileSync/existsSync synchronously on the boot path).
+	static function xhr(url:String, ?head:Bool):js.html.XMLHttpRequest {
+		var x = new js.html.XMLHttpRequest();
+		x.open(head ? "HEAD" : "GET", url, false);
+		try x.send() catch(e:Dynamic) {}
+		return x;
+	}
+
+	public static function existsSync(path:String):Bool {
+		#if js
+		if (path == null) return false;
+		var x = xhr(path, true);
+		return x.status >= 200 && x.status < 400;
+		#else return false; #end
+	}
+
+	public static function readFileSync(path:String):Buffer {
+		#if js
+		var x = xhr(path);
+		if (x.status >= 200 && x.status < 400)
+			return new Buffer(haxe.io.Bytes.ofString(x.responseText));
+		#end
+		return new Buffer(haxe.io.Bytes.alloc(0));
+	}
+
 	public static function statSync(path:String):js.node.fs.Stats return new js.node.fs.Stats();
 	public static function lstatSync(path:String):js.node.fs.Stats return new js.node.fs.Stats();
 	public static function renameSync(oldPath:String, newPath:String):Void {}
 	public static function unlinkSync(path:String):Void {}
-	public static function readFileSync(path:String):Buffer return new Buffer(haxe.io.Bytes.alloc(0));
 	public static function writeFileSync(path:String, data:Dynamic):Void {}
 	public static function appendFileSync(path:String, data:Dynamic):Void {}
 	public static function mkdirSync(path:String):Void {}

@@ -3,3 +3,6 @@ upstream/
 
 # Compiled output.
 web/renderer.js
+
+# Static assets copied from upstream/app/assets by setup.sh.
+web/assets/

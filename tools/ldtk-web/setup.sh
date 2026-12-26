@@ -54,4 +54,10 @@ else
   echo "  WARNING: deepnightLibs not found - run haxe setup.hxml first." >&2
 fi
 
-echo "Done. Next: haxe web.hxml  (then serve tools/ldtk-web/web/ on port 6176)" >&2
+# 5. Copy static web assets from upstream (jQuery, CSS, page templates, images).
+#    The renderer loads these at runtime (jQuery + templates via readFileSync).
+echo "Copying web assets (jquery/css/tpl/img/...)..." >&2
+mkdir -p "$ROOT/web/assets"
+cp -R "$UPSTREAM/app/assets/." "$ROOT/web/assets/" 2>/dev/null || true
+
+echo "Done. Next: ( cd upstream && haxe ../web.hxml )  then serve tools/ldtk-web/web/ on port 6176" >&2

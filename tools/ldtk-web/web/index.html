@@ -1,23 +1,63 @@
 <!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>LDtk (web fork) — GameTools</title>
-    <style>
-      html, body { margin: 0; height: 100%; background: #1e2229; overflow: hidden; }
-      canvas { display: block; }
-    </style>
-  </head>
-  <body>
-    <!-- Heaps (hxd.Window) targets the first <canvas> when compiled to JS. -->
-    <canvas id="webgl"></canvas>
-    <script>
-      // Minimal require shim: the renderer references a few optional JS libs via
-      // require() (CodeMirror, simple-color-picker, SortableJS). Return a stub so
-      // loading does not throw; those UI components aren't wired up in the fork yet.
-      window.require = function (name) { return {}; };
-    </script>
-    <script src="./renderer.js"></script>
-  </body>
+<html>
+<head>
+	<meta charset="utf-8" />
+	<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline'; img-src * data:" />
+	<title>LDtk (web fork) — GameTools</title>
+
+	<!-- Fix jQuery conflict (Electron-only; harmless in a browser) -->
+	<script>
+		if ( typeof module === 'object' ) { window.module = module; module = undefined; }
+	</script>
+
+	<!-- jQuery -->
+	<script type="text/javascript" src="assets/js/jquery.min.js"></script>
+
+	<!-- Restore module value -->
+	<script>
+		if ( window.module ) module = window.module;
+	</script>
+
+	<!-- Minimal require shim: a few optional JS libs (CodeMirror / simple-color-picker /
+	     SortableJS) are referenced via bare require() in the externs. Stub them so
+	     loading does not throw; those UI widgets aren't wired up in the fork yet. -->
+	<script>
+		window.require = function (name) { return {}; };
+	</script>
+
+	<!-- Stylesheets -->
+	<link rel="stylesheet" href="assets/css/app.min.css" />
+	<link rel="stylesheet" href="assets/css/codemirror/codemirror.css" />
+	<link rel="stylesheet" href="assets/css/codemirror/lucario.css" />
+</head>
+<body>
+	<div id="debug"></div>
+	<div id="miniNotif"></div>
+	<div id="updateInstall"></div>
+	<div id="clicktrap"></div>
+
+	<canvas id="webgl"></canvas>
+	<div id="page"></div>
+
+	<!-- App boot -->
+	<script type="text/javascript" src="renderer.js"></script>
+
+	<!-- Element templates (jQuery UI) -->
+	<xml id="notification">
+		<div class="notification"><div class="content"></div></div>
+	</xml>
+	<div id="notificationList"></div>
+
+	<xml id="tip">
+		<div class="tip"><div class="content"><div class="text"></div><div class="keys"></div></div></div>
+	</xml>
+
+	<xml id="progressBar">
+		<div class="progressBar"><div class="label"></div><div class="barWrapper"><div class="bar"></div></div></div>
+	</xml>
+
+	<xml id="window">
+		<div class="window"><div class="mask"></div><div class="wrapper"><div class="content"></div></div></div>
+	</xml>
+</body>
 </html>
