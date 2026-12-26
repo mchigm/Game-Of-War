@@ -1,15 +1,19 @@
 # Web build — compiles the LDtk renderer (Boot) to JS for the browser.
 #
-# DRAFT — unverified until the toolchain + Heaps HTML5/JS target are confirmed.
-# Mirrors upstream renderer.hxml but: drops `-lib electron` and `-lib hxnodejs`,
-# replaces `-D electron` with `-D web`, and points at the vendored upstream
-# source (clone it with ./setup.sh first).
+# RUN FROM tools/ldtk-web/upstream/  (not from tools/ldtk-web/): the build-time
+# macros read app/package.json + docs/CHANGELOG.md relative to the CWD, which
+# only exist inside the upstream clone.
 #
-#   haxe web.hxml
+#   ( cd tools/ldtk-web/upstream && haxe ../web.hxml )
+#
+# Mirrors upstream renderer.hxml but: drops `-lib electron` and `-lib hxnodejs`,
+# replaces `-D electron` with `-D web`, adds `-cp ../shims` (browser
+# implementations of the electron/js.node platform layer — see ../shims/).
 
--cp upstream/src/electron.renderer
--cp upstream/src/electron.common
--cp upstream/src/externs
+-cp src/electron.renderer
+-cp src/electron.common
+-cp src/externs
+-cp ../shims
 
 -lib heaps
 -lib castle
@@ -26,10 +30,10 @@
 -D unlimitedProcesses
 
 -main Boot
--js web/renderer.js
+-js ../web/renderer.js
 
-# Version/notes/asset macros are build-time helpers that fetch release info and
-# bake fonts. Keep them; if the GitHub fetch fails offline, stub MacroTools.
+# Version/notes/asset macros are build-time helpers (all local-file reads, no
+# network) required by the renderer: toFont(), app version, changelog.
+--macro Assets.enableXmlFonts()
 --macro MacroTools.dumpBuildVersionToFile()
 --macro MacroTools.buildLatestReleaseNotes()
---macro Assets.enableXmlFonts()

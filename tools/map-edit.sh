@@ -46,7 +46,8 @@ else
     bash "$WEB_DIR/setup.sh"
   fi
   echo "Compiling the LDtk renderer (haxe web.hxml)..." >&2
-  if ( cd "$WEB_DIR" && haxe web.hxml ) >"$LOG" 2>&1; then
+  # web.hxml must run from the upstream dir (macros read app/ + docs/ relative to CWD).
+  if ( cd "$WEB_DIR/upstream" && haxe ../web.hxml ) >"$LOG" 2>&1; then
     built=1
   else
     echo "LDtk web fork isn't buildable yet (see tools/ldtk-web/SPIKE.md)." >&2

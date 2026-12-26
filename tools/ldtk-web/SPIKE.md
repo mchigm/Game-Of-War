@@ -1,10 +1,12 @@
 # LDtk web fork — spike
 
-**Status: spike in progress.** The toolchain (Haxe 4.3.7) is installed; the
-dependency install and first compile are the current milestone. This directory is
-the fork's living build scaffold. It is a **separate tool**, not part of the
-shipped PWA (see `AGENTS.md` → ED-25 "no in-browser LDtk" and ED-26 "`.gowmap`
-stays canonical").
+**Status: COMPILES + SERVES.** Haxe 4.3.7 + all deps installed; `haxe web.hxml`
+produces `web/renderer.js` (11.7 MB, valid JS) and it serves over HTTP on port
+6176. The browser **shims** (`shims/`) replace the `electron`/`js.node` platform
+layer. Remaining: verify the Heaps HTML5 runtime actually renders (resource
+embedding + WebGL boot), then the spike's open/render/paint/save. This directory
+is a **separate tool**, not part of the shipped PWA (see `AGENTS.md` → ED-25 "no
+in-browser LDtk" and ED-26 "`.gowmap` stays canonical").
 
 **Reserved dev port: `6176`** — served by this fork's own dev server, distinct from
 the main app (`5173`) and the editor openers (`5173/5174/5175`).
@@ -89,6 +91,21 @@ Toolchain: Haxe 4.3.7 + haxelib (dev libs: `heaps`, `castle`, `deepnightLibs`,
    `js.Node`/`js.node.*` shim exists) will surface `electron.Clipboard`,
    `electron.Shell.openExternal`, `electron.renderer.WebFrame`, and the remaining
    `hxnodejs` call sites enumerated earlier.
+
+4. **Resolved:** `shims/` (23 `.hx` files) now provides browser implementations of
+   the full platform layer — `electron.main.{App,IpcMain,BrowserWindow,Dialog,
+   Menu,Screen,Shell,PowerSaveBlocker,WebContents}`, `electron.renderer.{
+   IpcRenderer,WebFrame}`, `electron.{Clipboard,Shell}`, `js.Node`, and
+   `js.node.{Process,Require,Os,Fs,Buffer,ChildProcess,Https,fs.FSWatcher,fs.Stats}`,
+   plus a `Sys` shim (browser logging/cwd). Key detail: `electron.main.App` is an
+   `@:native("window.__ldtkElectronApp")` extern so `electron.main.App == null`
+   (the renderer check) is true in a browser. `deepnightLibs` is patched by
+   `setup.sh` (`#if !electron #error` → `#if (!electron && !web) #error`).
+
+5. **Compiles:** `haxe web.hxml` (run from `upstream/` — the macros read
+   `app/package.json` + `docs/CHANGELOG.md` relative to CWD) emits
+   `web/renderer.js` (11.7 MB), `node --check` passes, and it serves on `6176`
+   (HTTP 200).
 
 ## Acceptance criteria (spike)
 
