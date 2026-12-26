@@ -40,7 +40,7 @@ pnpm deploy       # Cloudflare Pages alternative (wrangler pages deploy dist, ne
 
 Dev tools (served by `pnpm dev`):
 - **Model editor** — `pnpm model:edit` → `http://127.0.0.1:5173/model-editor.html` (offline `.glb` tuner).
-- **Map editor** — `pnpm map:edit-page` → `http://127.0.0.1:5173/map-editor.html` (open/edit/export `.gowmap`).
+- **Map editor** — `pnpm map:edit-page` → `http://127.0.0.1:5173/map-editor.html` (open/edit/export `.gowmap`, or **Import .ldtk** from LDtk).
 
 Demo: open `?map=demo&enemies=0&items=6` for a single-player plaza with no enemies
 (authored walls/cover/water + pickup items) — see `design/maps/demo/`.
