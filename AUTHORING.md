@@ -44,6 +44,13 @@ enforced.
 | **Blender** (offline 3D modelling) | blender.org → model + UV-unwrap → **File → Export → glTF 2.0 (.glb)** with animations/materials |
 | **DAW** (music editing) | REAPER/Logic/GarageBand/LMMS/FL Studio — import the WAV stems (below) |
 
+> **Troubleshooting the editor openers.** `model-edit.sh` and `map-edit.sh` reuse a
+> running dev server, or start `pnpm dev` in the background (retrying once) and open
+> the editor URL. If the first start crashes with `ETIMEDOUT: connection timed out,
+> read`, the project is on a network or iCloud-synced disk that Vite can't read
+> reliably — move it to a local folder (e.g. `~/Projects`) and retry; the scripts
+> detect this and print the same hint.
+
 ## 3D models (`assets-src/models/<kind>.gltf` / `.glb`)
 
 | Entity | Manifest key | File |
