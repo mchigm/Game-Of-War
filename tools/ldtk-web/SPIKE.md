@@ -1,0 +1,76 @@
+# LDtk web fork — spike
+
+**Status: spike in progress.** The toolchain (Haxe 4.3.7) is installed; the
+dependency install and first compile are the current milestone. This directory is
+the fork's living build scaffold. It is a **separate tool**, not part of the
+shipped PWA (see `AGENTS.md` → ED-25 "no in-browser LDtk" and ED-26 "`.gowmap`
+stays canonical").
+
+**Reserved dev port: `6176`** — served by this fork's own dev server, distinct from
+the main app (`5173`) and the editor openers (`5173/5174/5175`).
+
+## Goal of the spike
+
+Prove, before committing to the full port:
+
+> open a project → render one level → paint one IntGrid cell → save
+
+If that works in the browser, scope the rest (entity editing, project browser,
+importers/exporters, safe `.ldtk` round-trip).
+
+## What the upstream actually is (verified against `deepnight/ldtk` @ 1.5.3)
+
+- 254 MB repo. Two Haxe build targets, **no existing web target**:
+  - `main.hxml` → `ElectronMain` (main process) → `app/assets/main.js`
+  - `renderer.hxml` → `Boot` (Heaps `h2d` renderer) → `app/assets/js/renderer.js`,
+    with `-D editor -D electron -D unlimitedProcesses`
+- `-lib` deps (`setup.hxml`): `ase`, `uuid`, `format`, `castle`, `heaps`,
+  `hxnodejs`, `electron` (hxelectron), `heaps-aseprite`, `deepnightLibs`,
+  `ldtk-haxe-api`.
+- No `.haxerc`/`lix.json` — the project builds against whatever Haxe is installed.
+
+## Platform layer = the real work (exact surface)
+
+The renderer is **not** conditionally compiled: `electron.*` and `js.node` are used
+directly (grep-verified). The desktop-shell assumptions to replace:
+
+| Surface | Location | Browser replacement |
+|---|---|---|
+| App bootstrap / windows / menus / splash | `src/electron.main/ElectronMain.hx` | **remove entirely** — a web build has no main process; an HTML page loads the renderer |
+| Settings dir / persistence | `src/electron.common/Settings.hx` `getDir()` → `ElectronTools.getUserDataDir()` | a stable in-browser key (`localStorage`); `dn.data.LocalStorage` **already** has a `#elseif js` branch |
+| Window tools (fullscreen, title, devtools, screen size, power, locate) | `deepnightLibs/src/dn/js/ElectronTools.hx` (`#if !electron #error`) | `document`/`window` APIs; `requestFullscreen`; `window.open` for `locate` |
+| File open / save-as dialogs | `deepnightLibs/src/dn/js/ElectronDialogs.hx` (`#if !electron #error`) | File System Access API `showOpenFilePicker`/`showSaveFilePicker` (Chromium), fallback `<input type=file>` + Blob download |
+| Auto-updater | `deepnightLibs/src/dn/js/ElectronUpdater.hx` (`#if !electron #error`) | no-op (static PWA; update = new deploy) |
+| `electron.Clipboard.*` (8 call sites) | renderer | `navigator.clipboard` |
+| `electron.Shell.openExternal` (7) | renderer | `window.open` |
+| `electron.renderer.WebFrame/IpcRenderer` (3) | renderer | in-page event bus / no-op zoom |
+| Node `fs`/`process`/`child_process` (`hxnodejs`) | `misc/FileWatcher.hx`, `ui/ProjectSaver.hx`, `ui/modal/dialog/CommandRunner.hx`, `ui/modal/dialog/TextEditor.hx`, `misc/JsTools.hx`, `App.hx`, `Const.hx`, `import.hx` | `FileWatcher` → poll or drop; `ProjectSaver` → File System Access / Blob; `CommandRunner` → drop; `TextEditor` (CodeMirror) → keep, replace fs calls |
+
+## Web build target (draft)
+
+`web.hxml` compiles only the renderer (`Boot`), dropping `-lib electron` and
+`-lib hxnodejs`, adding `-D js` (Heaps HTML5). The `dn.js.Electron*` classes need
+`#if web` branches (or a fork of `deepnightLibs`); `electron.*`/`js.node` call sites
+need a minimal browser shim. See `web.hxml` and `stubs/` for the starting point —
+**these are unverified drafts** until the Heaps HTML5 target is confirmed against
+the installed toolchain.
+
+## Embedding strategy (decision needed)
+
+Upstream is 254 MB and a live fork the project will patch. Do **not** commit the
+`.git`/`res`/`art` blobs into this repo's history. Prefer:
+
+1. **Git submodule** — `git submodule add https://github.com/<fork>/ldtk.git tools/ldtk-web/upstream` (needs a GitHub fork first), or
+2. **Shallow vendor (no `.git`)** into `tools/ldtk-web/upstream/` if history size is acceptable, or
+3. **Scaffold-only** (current state): this directory holds the build glue; `setup.sh` clones upstream to `upstream/` on demand.
+
+## Acceptance criteria (spike)
+
+1. `haxe web.hxml` compiles `Boot` to JS without `electron`/`hxnodejs`.
+2. `pnpm dev` (this fork's server on `6176`) loads `web/index.html`, renders one
+   level from a `.ldtk` project.
+3. Painting one IntGrid cell updates the grid and a save writes the `.ldtk` back
+   (patch only `intGridCsv` + entity instances on a deep clone, preserving all
+   unknown fields).
+4. No code enters the shipped PWA bundle; `.gowmap` remains the game's canonical
+   artifact (ED-19/ED-26).

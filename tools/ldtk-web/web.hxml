@@ -1,0 +1,33 @@
+# Web build — compiles the LDtk renderer (Boot) to JS for the browser.
+#
+# DRAFT — unverified until the toolchain + Heaps HTML5/JS target are confirmed.
+# Mirrors upstream renderer.hxml but: drops `-lib electron` and `-lib hxnodejs`,
+# replaces `-D electron` with `-D web`, and points at the vendored upstream
+# source (clone it with ./setup.sh first).
+#
+#   haxe web.hxml
+
+-cp upstream/src/electron.renderer
+-cp upstream/src/electron.common
+-cp upstream/src/externs
+
+-lib heaps
+-lib castle
+-lib deepnightLibs
+-lib ldtk-haxe-api
+-lib heaps-aseprite
+-lib uuid
+
+-D editor
+-D web
+-D js
+-D unlimitedProcesses
+
+-main Boot
+-js web/renderer.js
+
+# Version/notes/asset macros are build-time helpers that fetch release info and
+# bake fonts. Keep them; if the GitHub fetch fails offline, stub MacroTools.
+--macro MacroTools.dumpBuildVersionToFile()
+--macro MacroTools.buildLatestReleaseNotes()
+--macro Assets.enableXmlFonts()

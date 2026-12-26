@@ -43,6 +43,7 @@ enforced.
 | **PlayCanvas Editor** (browser 3D modelling) | https://playcanvas.com → free account → New Project → open Editor → import/author, then **Export → glTF (.glb)** |
 | **Blender** (offline 3D modelling) | blender.org → model + UV-unwrap → **File → Export → glTF 2.0 (.glb)** with animations/materials |
 | **DAW** (music editing) | REAPER/Logic/GarageBand/LMMS/FL Studio — import the WAV stems (below) |
+| **LDtk web fork ("GameTools")** | in-progress browser build of LDtk — `tools/ldtk-web/` (reserved dev port **6176**). Author in desktop LDtk today; the web fork is a separate tool, not part of the shipped PWA. See `tools/ldtk-web/SPIKE.md` |
 
 > **Troubleshooting the editor openers.** `model-edit.sh` and `map-edit.sh` reuse a
 > running dev server, or start `pnpm dev` in the background (retrying once) and open

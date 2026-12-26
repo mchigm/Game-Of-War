@@ -1,0 +1,5 @@
+# Vendored upstream (cloned by ./setup.sh, not committed).
+upstream/
+
+# Compiled output.
+web/renderer.js
