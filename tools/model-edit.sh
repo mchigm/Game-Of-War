@@ -31,7 +31,7 @@ done
 
 # 2. Start a dev server, retrying once (the first start can crash on a transient
 #    filesystem read timeout when the project is on a network/iCloud-synced disk).
-echo "Starting dev server (pnpm dev)…" >&2
+echo "Starting dev server (pnpm dev)..." >&2
 for attempt in 1 2; do
   ( cd "$ROOT" && nohup pnpm dev >"$LOG" 2>&1 ) &
 

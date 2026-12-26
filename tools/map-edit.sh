@@ -39,15 +39,16 @@ fi
 
 # 2. Hoisted-path: an existing renderer.js just needs a server.
 if [ ! -f "$WEB_DIR/web/renderer.js" ]; then
-  # 2a. Vendored upstream source (setup.sh clones it; fetch if missing).
+  # 2a. Vendored upstream source (setup.sh is idempotent: it skips an existing
+  #     good clone and only re-clones a missing or incomplete one).
   if [ ! -f "$WEB_DIR/upstream/renderer.hxml" ]; then
-    echo "Setting up the LDtk web fork (clone upstream + install Haxe deps)…" >&2
+    echo "Setting up the LDtk web fork (clone upstream + install Haxe deps)..." >&2
     bash "$WEB_DIR/setup.sh"
   fi
 
   # 2b. Compile the renderer. This is the fork's real build step and currently
   #     the point where the un-finished port surfaces.
-  echo "Compiling the LDtk renderer (haxe web.hxml)…" >&2
+  echo "Compiling the LDtk renderer (haxe web.hxml)..." >&2
   if ! ( cd "$WEB_DIR" && haxe web.hxml ) >"$LOG" 2>&1; then
     echo "Failed to compile the LDtk web fork (renderer.js not produced)." >&2
     echo "The fork is still in spike — see tools/ldtk-web/SPIKE.md for the exact" >&2
@@ -58,7 +59,7 @@ if [ ! -f "$WEB_DIR/web/renderer.js" ]; then
 fi
 
 # 3. Serve the fork (static files) on the reserved port, reusing a live server.
-echo "Starting the LDtk web fork server on 127.0.0.1:$PORT…" >&2
+echo "Starting the LDtk web fork server on 127.0.0.1:$PORT..." >&2
 for attempt in 1 2; do
   ( cd "$WEB_DIR/web" && nohup python3 -m http.server "$PORT" >"$LOG" 2>&1 ) &
 
