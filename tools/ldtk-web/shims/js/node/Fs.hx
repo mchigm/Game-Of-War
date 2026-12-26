@@ -25,9 +25,12 @@ class Fs {
 
 	public static function readFileSync(path:String):Buffer {
 		#if js
-		var x = xhr(path);
-		if (x.status >= 200 && x.status < 400)
-			return new Buffer(haxe.io.Bytes.ofString(x.responseText));
+		var x = new js.html.XMLHttpRequest();
+		x.open("GET", path, false);
+		x.responseType = js.html.XMLHttpRequestResponseType.ARRAYBUFFER;
+		try x.send() catch(e:Dynamic) {}
+		if (x.status >= 200 && x.status < 400 && x.response != null)
+			return new Buffer(haxe.io.Bytes.ofData(cast x.response));
 		#end
 		return new Buffer(haxe.io.Bytes.alloc(0));
 	}
