@@ -6,12 +6,18 @@
     <title>LDtk (web fork) — GameTools</title>
     <style>
       html, body { margin: 0; height: 100%; background: #1e2229; overflow: hidden; }
-      #haxe:root canvas { display: block; }
+      canvas { display: block; }
     </style>
   </head>
   <body>
     <!-- Heaps (hxd.Window) targets the first <canvas> when compiled to JS. -->
     <canvas id="webgl"></canvas>
+    <script>
+      // Minimal require shim: the renderer references a few optional JS libs via
+      // require() (CodeMirror, simple-color-picker, SortableJS). Return a stub so
+      // loading does not throw; those UI components aren't wired up in the fork yet.
+      window.require = function (name) { return {}; };
+    </script>
     <script src="./renderer.js"></script>
   </body>
 </html>

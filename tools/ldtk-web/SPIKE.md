@@ -107,6 +107,14 @@ Toolchain: Haxe 4.3.7 + haxelib (dev libs: `heaps`, `castle`, `deepnightLibs`,
    `web/renderer.js` (11.7 MB), `node --check` passes, and it serves on `6176`
    (HTTP 200).
 
+6. **Boots to WebGL:** a node smoke test (stubbed DOM + `require` shim) shows the
+   renderer loads without `require is not defined`, reaches the Heaps boot, and
+   runs `Assets.init()` (reads sprite-lib texture pages → embedded resources work).
+   It only fails at `hxd.Texture.capturePixels()` → `gl.readPixels`, because the
+   stub has no real WebGL context. A real browser (WebGL2) should proceed past
+   that. `index.html` ships a minimal `require` shim so the bare `require()`
+   calls (CodeMirror / simple-color-picker / SortableJS externs) don't throw.
+
 ## Acceptance criteria (spike)
 
 1. `haxe web.hxml` compiles `Boot` to JS without `electron`/`hxnodejs`.
