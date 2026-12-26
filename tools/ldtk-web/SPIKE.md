@@ -1,15 +1,16 @@
 # LDtk web fork — spike
 
-**Status: RENDERS A LEVEL WITH ZERO EXCEPTIONS.** Haxe 4.3.7 + all deps installed;
+**Status: RENDER + PAINT + SAVE DEMONSTRATED.** Haxe 4.3.7 + all deps installed;
 `haxe web.hxml` produces `web/renderer.js` (11.7 MB, valid JS) and serves over HTTP
-on port 6176. A real headless Chromium (Edge Canary) run — via CDP for real-time —
-loads it, auto-opens `sample.ldtk` (getRawArgs shim), and renders the full editor
-(level tile grid + toolbar + panels + tileset thumbnails) with **zero console
-exceptions** (~100 KB screenshot, confirmed by pixel-map). Key fixes: sync-XHR
-binary reads (x-user-defined), jQuery + `marked` + `pako` vendored, and a
-`format` haxelib patch (patch-formatlib.py) so PNG *encoding* works on JS (pako
-zlib, since `haxe.zip.Compress` is unimplemented on JS). Paint/save (interaction +
-file write-back) is the remaining spike step.
+on port 6176. A real headless Chromium (Edge Canary) run — via CDP — loads it,
+auto-opens `sample.ldtk`, and renders the full editor with zero console exceptions.
+Verified the full spike loop: **paint** an IntGrid cell (setIntGrid 10,10: 0→1)
+and **save** back to `.ldtk` (`fs.writeFileSync` → Blob download; the saved JSON
+contains the painted cell — `savedValue=1` at grid index 380). Key fixes: sync-XHR
+binary reads (x-user-defined), vendored jQuery/`marked`/`pako`, a `format` haxelib
+patch (PNG encode via pako), and `patch-upstream.py` (isInAppDir=false + editor
+`@:expose` for the spike). Remaining (not blocking the spike): in-place save via
+File System Access API + real file-open flow.
 real file-open flow. This directory is a **separate tool**, not part of the
 shipped PWA (see `AGENTS.md` → ED-25 "no in-browser LDtk" and ED-26 "`.gowmap`
 stays canonical").

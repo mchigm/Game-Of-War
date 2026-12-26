@@ -13,7 +13,7 @@ class IpcRenderer {
 			case "getPixelRatio", "getZoom": 1.0;
 			case "isFullScreen", "isDevToolsOpened", "locate": false;
 			case "isThrottlingEnabled": true;
-			case "getAppResourceDir": "./"; case "getLogDir", "getExeDir": "";
+			case "getAppResourceDir": "./"; case "getExeDir": "/browser"; case "getLogDir": "";
 			case "getUserDataDir": "/ldtk-settings";
 			case _: null;
 		}

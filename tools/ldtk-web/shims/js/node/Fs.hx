@@ -47,8 +47,32 @@ class Fs {
 	public static function lstatSync(path:String):js.node.fs.Stats return new js.node.fs.Stats();
 	public static function renameSync(oldPath:String, newPath:String):Void {}
 	public static function unlinkSync(path:String):Void {}
-	public static function writeFileSync(path:String, data:Dynamic):Void {}
-	public static function appendFileSync(path:String, data:Dynamic):Void {}
+	public static function writeFileSync(path:String, data:Dynamic):Void {
+		#if js
+		// Browser "write": trigger a download of the file content (the sync
+		// equivalent of fs.writeFileSync — File System Access API is async).
+		var bytes:haxe.io.Bytes = null;
+		if (Std.isOfType(data, String))
+			bytes = haxe.io.Bytes.ofString(cast data);
+		else if (Std.isOfType(data, Buffer))
+			bytes = (cast data : Buffer).hxToBytes();
+		else
+			bytes = haxe.io.Bytes.ofString(Std.string(data));
+		var name = basename(path);
+		js.Syntax.code(
+			"(function(b,name){ var u=URL.createObjectURL(new Blob([b],{type:'application/octet-stream'})); var a=document.createElement('a'); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); })({0},{1})",
+			bytes.getData(), name
+		);
+		#end
+	}
+	public static function appendFileSync(path:String, data:Dynamic):Void {
+		writeFileSync(path, data);
+	}
+	static function basename(path:String):String {
+		if (path == null) return "download";
+		var idx = path.lastIndexOf("/");
+		return idx < 0 ? path : path.substr(idx + 1);
+	}
 	public static function mkdirSync(path:String):Void {}
 	public static function copyFileSync(from:String, to:String):Void {}
 	public static function rmdirSync(path:String, ?opts:Dynamic):Void {}

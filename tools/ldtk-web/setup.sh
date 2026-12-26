@@ -72,4 +72,7 @@ if [ -n "$fmt_dir" ]; then
   python3 "$ROOT/patch-formatlib.py" "$fmt_dir" >&2 || true
 fi
 
+# 8. Patch upstream source for the web build (isInAppDir + editor expose).
+python3 "$ROOT/patch-upstream.py" "$UPSTREAM" >&2 || true
+
 echo "Done. Next: ( cd upstream && haxe ../web.hxml )  then serve tools/ldtk-web/web/ on port 6176" >&2
