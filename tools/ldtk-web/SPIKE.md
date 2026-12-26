@@ -64,6 +64,32 @@ Upstream is 254 MB and a live fork the project will patch. Do **not** commit the
 2. **Shallow vendor (no `.git`)** into `tools/ldtk-web/upstream/` if history size is acceptable, or
 3. **Scaffold-only** (current state): this directory holds the build glue; `setup.sh` clones upstream to `upstream/` on demand.
 
+## Spike compile log (compiler-verified)
+
+Toolchain: Haxe 4.3.7 + haxelib (dev libs: `heaps`, `castle`, `deepnightLibs`,
+`hxnodejs`, `heaps-aseprite`, `ldtk-haxe-api`; packaged `ase`/`uuid`/`format`).
+`electron` (hxelectron) failed to clone — irrelevant, the web target drops it.
+
+1. `-D js` → `Error: js is a reserved compiler flag` (the JS target is `-js <out>`).
+2. With `-js`, first blocker is the predicted `#error` in
+   `deepnightLibs/src/dn/js/{ElectronTools,ElectronDialogs,ElectronUpdater}.hx`.
+3. Neutralizing those `#if !electron #error` guards, the compiler reports the
+   authoritative first-layer stub surface (types to provide in a browser shim):
+
+   | Missing type | Used by |
+   |---|---|
+   | `electron.main.IpcMain` | `ElectronTools.hx` |
+   | `electron.renderer.IpcRenderer` | `ElectronTools.hx`, `Settings.hx:1`, `App.hx:1` |
+   | `electron.main.App` | `ElectronTools.hx` |
+   | `js.Node` (hxnodejs) | `ElectronTools.hx` |
+   | `js.node.Fs` | `deepnightLibs/src/dn/js/NodeTools.hx:3` |
+   | `js.node.fs.FSWatcher` | `src/electron.renderer/misc/FileWatcher.hx:6` |
+
+   This confirms the inventory above; the next layer (once a browser `electron` +
+   `js.Node`/`js.node.*` shim exists) will surface `electron.Clipboard`,
+   `electron.Shell.openExternal`, `electron.renderer.WebFrame`, and the remaining
+   `hxnodejs` call sites enumerated earlier.
+
 ## Acceptance criteria (spike)
 
 1. `haxe web.hxml` compiles `Boot` to JS without `electron`/`hxnodejs`.

@@ -18,9 +18,11 @@
 -lib heaps-aseprite
 -lib uuid
 
+# NOTE: `js` is a reserved flag — the JS target is selected by `-js <out>` below,
+# NOT `-D js` (Haxe 4.3 errors on `-D js`). `-D web` is a custom define used to
+# gate the browser stubs.
 -D editor
 -D web
--D js
 -D unlimitedProcesses
 
 -main Boot
